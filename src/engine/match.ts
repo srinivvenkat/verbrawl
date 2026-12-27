@@ -1,15 +1,23 @@
 import { BUILD_SECONDS, FLIP_SECONDS, LAST_CALL_SECONDS, PHASE1_SECONDS, TURN_SECONDS } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import {
-  applyMove, checkMove, createGame, endTurn, failClaim, flipTile, passTurn, safeWords, startPhase2,
+  applyMove, checkMove, createGame, endTurn, failClaim, finish, flipTile, passTurn, safeWords, startPhase2,
   type GameState, type Move,
 } from './game'
 import { Opponent, type Level } from './ai'
 import type { Lexicon } from './lexicon'
 import { makeRng, type Rng } from './rng'
 
-export const HUMAN = 0
-export const RIVALS = ['Mabel', 'Otto', 'Juno']
+export const BOT_NAMES = ['Mabel', 'Otto', 'Juno', 'Edith', 'Rufus']
+/** Nobody's connection is given more than this head start in a claim race. */
+export const MAX_LAG = 0.3
+/** An absent player's turn is cut to this many seconds. */
+const AWAY_TURN = 5
+
+export interface Seat {
+  name: string
+  bot: boolean
+}
 
 /**
  * flip: tiles turn over · build: someone has claimed · show: a pause to read what happened
@@ -17,7 +25,7 @@ export const RIVALS = ['Mabel', 'Otto', 'Juno']
  */
 export type Mode = 'flip' | 'build' | 'show' | 'break' | 'turn' | 'over'
 
-export interface SoloSave {
+export interface MatchSave {
   version: 1
   state: GameState
   level: Level
@@ -32,23 +40,44 @@ export interface SoloSave {
   botLeft: number
   safeAtStart: number[]
   played: number
+  /** Which players are computer opponents. Missing in the first saved games, where only player 0 is a person. */
+  bots?: boolean[]
+  /** People whose phone has dropped out. */
+  away?: boolean[]
 }
 
-/** Runs one solo game. It has no timers of its own: call tick() with the seconds that passed. */
-export class SoloGame {
-  readonly d: SoloSave
+type Clock = Pick<MatchSave, 'state' | 'mode' | 'builder'>
+
+export const canClaim = (d: Clock, player: number) => {
+  const p = d.state.players[player]
+  return d.mode === 'flip' && !p.sitOut && !p.resigned && d.state.open.length > 0
+}
+export const isBuilding = (d: Clock, player: number) => d.mode === 'build' && d.builder === player
+export const isTurn = (d: Clock, player: number) => d.mode === 'turn' && d.state.turn === player
+export const isLastCall = (s: GameState) => s.phase === 1 && !s.closed.length
+
+/** Runs one game for any mix of people and computer opponents. It has no timers of its own: call tick() with the seconds that passed. */
+export class Match {
+  readonly d: MatchSave
+  /** How long to wait for slower connections after the first tap on Claim. */
+  maxLag = 0
+  private bids: { player: number; at: number }[] = []
+  private bidLeft = 0
   private readonly rng: Rng
   private readonly bots: Opponent[]
   private plans = new Map<number, { move: Move; left: number }>()
 
-  constructor(private readonly dict: Dictionary, lex: Lexicon, from: SoloSave | { seed: number; level: Level; rivals: number }) {
+  constructor(private readonly dict: Dictionary, lex: Lexicon, from: MatchSave | { seed: number; level: Level; seats: Seat[] }) {
     if ('version' in from) this.d = from
     else
       this.d = {
-        version: 1, state: createGame(from.seed, ['You', ...RIVALS.slice(0, from.rivals)]),
+        version: 1, state: createGame(from.seed, from.seats.map((p) => p.name)),
         level: from.level, seed: from.seed, mode: 'flip', left: 0, flipLeft: FLIP_SECONDS,
         phase1Left: PHASE1_SECONDS, builder: null, botMove: null, botLeft: 0, safeAtStart: [], played: 0,
+        bots: from.seats.map((p) => p.bot), away: from.seats.map(() => false),
       }
+    this.d.bots ??= this.s.players.map((p) => p.id > 0)
+    this.d.away ??= this.s.players.map(() => false)
     this.rng = makeRng(this.d.seed ^ Math.round(this.d.played * 1000 + 7919))
     this.bots = this.s.players.map(() => new Opponent(lex, dict, this.d.level, this.rng))
     if (this.d.mode === 'flip') this.look()
@@ -59,19 +88,15 @@ export class SoloGame {
   }
 
   get lastCall() {
-    return this.s.phase === 1 && !this.s.closed.length
+    return isLastCall(this.s)
   }
 
-  get canClaim() {
-    return this.d.mode === 'flip' && !this.s.players[HUMAN].sitOut && this.s.open.length > 0
+  canClaim(player: number) {
+    return canClaim(this.d, player)
   }
 
-  get isBuilding() {
-    return this.d.mode === 'build' && this.d.builder === HUMAN
-  }
-
-  get isMyTurn() {
-    return this.d.mode === 'turn' && this.s.turn === HUMAN
+  private isBot(player: number) {
+    return this.d.bots![player]
   }
 
   tick(seconds: number): void {
@@ -81,6 +106,10 @@ export class SoloGame {
     if (this.s.phase === 1 && d.mode !== 'break') d.phase1Left -= seconds
 
     if (d.mode === 'flip') {
+      if (this.bids.length) {
+        if ((this.bidLeft -= seconds) <= 0) this.settleBids()
+        return
+      }
       if (d.phase1Left <= 0) return this.takeBreak()
       for (const [player, plan] of this.plans) {
         plan.left -= seconds
@@ -102,7 +131,7 @@ export class SoloGame {
 
     d.left -= seconds
     if (d.mode === 'build') {
-      if (d.builder !== HUMAN && (d.botLeft -= seconds) <= 0) {
+      if (this.isBot(d.builder!) && (d.botLeft -= seconds) <= 0) {
         const player = d.builder!
         applyMove(this.s, player, d.botMove!)
         this.plans.delete(player)
@@ -111,35 +140,67 @@ export class SoloGame {
     } else if (d.mode === 'show' && d.left <= 0) this.afterShow()
     else if (d.mode === 'break' && d.left <= 0) this.continueToPhase2()
     else if (d.mode === 'turn') {
-      if (this.s.turn !== HUMAN && (d.botLeft -= seconds) <= 0) this.play(this.bots[this.s.turn].findTurn(this.s, this.s.turn))
+      if (this.isBot(this.s.turn) && (d.botLeft -= seconds) <= 0) this.play(this.bots[this.s.turn].findTurn(this.s, this.s.turn))
       else if (d.left <= 0) this.play(null)
+      else if (d.away![this.s.turn]) d.left = Math.min(d.left, AWAY_TURN)
     }
   }
 
-  claim(): boolean {
-    if (!this.canClaim) return false
-    this.startBuild(HUMAN)
+  /**
+   * A tap on Claim. `lag` is how long the player's connection delayed both the tile they saw and this tap,
+   * so the race goes to whoever reacted first, not to whoever is closest to the host.
+   */
+  claim(player: number, lag = 0): boolean {
+    if (this.d.phase1Left <= 0 || !this.canClaim(player) || this.bids.some((b) => b.player === player)) return false
+    if (!this.bids.length) this.bidLeft = Math.min(MAX_LAG, this.maxLag) - Math.min(MAX_LAG, lag)
+    this.bids.push({ player, at: this.d.played - Math.min(MAX_LAG, lag) })
+    if (this.bidLeft <= 0) this.settleBids()
     return true
   }
 
-  /** The person's finished claim or Phase 2 move. A bad one changes nothing, so they can fix it. */
-  submit(move: Move): Verdict {
-    if (!this.isBuilding && !this.isMyTurn) return { ok: false, reason: 'It is not your turn' }
-    const verdict = checkMove(this.s, this.dict, HUMAN, move)
+  private settleBids(): void {
+    const first = this.bids.filter((b) => this.canClaim(b.player)).sort((a, b) => a.at - b.at)[0]
+    this.bids = []
+    if (first) this.startBuild(first.player)
+  }
+
+  /** A person's finished claim or Phase 2 move. A bad one changes nothing, so they can fix it. */
+  submit(player: number, move: Move): Verdict {
+    const building = isBuilding(this.d, player)
+    if (!building && !isTurn(this.d, player)) return { ok: false, reason: 'It is not your turn' }
+    const verdict = checkMove(this.s, this.dict, player, move)
     if (!verdict.ok) return verdict
-    if (this.isBuilding) {
-      applyMove(this.s, HUMAN, move)
+    if (building) {
+      applyMove(this.s, player, move)
       this.show(1.2)
     } else this.play(move)
     return verdict
   }
 
-  giveUp(): void {
-    if (this.isBuilding) this.fail()
+  giveUp(player: number): void {
+    if (isBuilding(this.d, player)) this.fail()
   }
 
-  pass(): void {
-    if (this.isMyTurn) this.play(null)
+  pass(player: number): void {
+    if (isTurn(this.d, player)) this.play(null)
+  }
+
+  setAway(player: number, away: boolean): void {
+    this.d.away![player] = away
+  }
+
+  /** Leaves the game for good. Their words stay on the table and can still be stolen. */
+  resign(player: number): void {
+    const s = this.s
+    if (s.phase === 'over' || s.players[player].resigned) return
+    this.giveUp(player)
+    s.players[player].resigned = true
+    s.log.push({ kind: 'resign', player })
+    const active = s.players.filter((p) => !p.resigned)
+    if (active.length === 1) {
+      finish(s, [active[0].id])
+      this.d.mode = 'over'
+    } else if (isTurn(this.d, player)) this.play(null)
   }
 
   continueToPhase2(): void {
@@ -196,13 +257,15 @@ export class SoloGame {
     if (move) applyMove(this.s, player, move)
     else passTurn(this.s)
     endTurn(this.s, this.d.safeAtStart)
-    this.show(player === HUMAN ? 1.2 : move ? 3 : 1.5)
+    // With one person playing, their own move needs no time to read.
+    const alone = this.d.bots!.filter((b) => !b).length === 1
+    this.show(!this.isBot(player) && alone ? 1.2 : move ? 3 : 1.5)
   }
 
   /** Lets each opponent look at the new board. A plan that still works is kept. */
   private look(): void {
     for (const p of this.s.players) {
-      if (p.id === HUMAN) continue
+      if (!this.isBot(p.id) || p.resigned) continue
       const plan = this.plans.get(p.id)
       if (plan && checkMove(this.s, this.dict, p.id, plan.move).ok) continue
       this.plans.delete(p.id)

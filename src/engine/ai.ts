@@ -122,7 +122,7 @@ export class Opponent {
     const share = 1 / Math.max(1, s.players.length - 1)
     const out: Option[] = []
     for (const rival of s.players) {
-      if (rival.id === player || rival.resigned) continue
+      if (rival.id === player) continue
       for (const target of rival.words) {
         if (target.safe) continue
         const base = countLetters(target.text)

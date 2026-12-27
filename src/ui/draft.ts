@@ -1,6 +1,5 @@
 import type { Dictionary, Verdict } from '../engine/dictionary'
 import { checkMove, type GameState, type Move, type Word } from '../engine/game'
-import { HUMAN } from '../engine/solo'
 
 /** What the player is putting together in the tray. */
 export interface Draft {
@@ -67,12 +66,12 @@ export function addRow(d: Draft): Draft {
 }
 
 /** Drops whatever other players have taken since the tray was filled. */
-export function refresh(s: GameState, d: Draft): Draft {
-  const own = d.own.filter((id) => findWord(s, HUMAN, id))
+export function refresh(s: GameState, me: number, d: Draft): Draft {
+  const own = d.own.filter((id) => findWord(s, me, id))
   const target = d.steal && findWord(s, d.steal.from, d.steal.word)
   const steal = target && !target.safe ? d.steal : null
   const valid = new Set([
-    ...s.open, ...own.flatMap((id) => findWord(s, HUMAN, id)!.tiles), ...(steal ? target!.tiles : []),
+    ...s.open, ...own.flatMap((id) => findWord(s, me, id)!.tiles), ...(steal ? target!.tiles : []),
   ])
   const all = [...d.rows.flat(), ...d.loose]
   const gone = all.filter((t) => !valid.has(t))
@@ -89,4 +88,4 @@ export function toMove(s: GameState, d: Draft): Move {
   }
 }
 
-export const checkDraft = (s: GameState, dict: Dictionary, d: Draft): Verdict => checkMove(s, dict, HUMAN, toMove(s, d))
+export const checkDraft = (s: GameState, me: number, dict: Dictionary, d: Draft): Verdict => checkMove(s, dict, me, toMove(s, d))

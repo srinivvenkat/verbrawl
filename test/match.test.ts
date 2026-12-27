@@ -2,14 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { BUILD_SECONDS } from '../src/engine/config'
 import { Lexicon } from '../src/engine/lexicon'
 import { playerScore } from '../src/engine/game'
-import { SoloGame, type SoloSave } from '../src/engine/solo'
+import { BOT_NAMES, isBuilding, Match, type MatchSave } from '../src/engine/match'
 import type { Level } from '../src/engine/ai'
 import { dict } from './helpers'
 
 const lex = new Lexicon(dict)
+const solo = (o: { seed: number; level: Level; rivals: number }) =>
+  new Match(dict, lex, {
+    seed: o.seed, level: o.level,
+    seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, o.rivals).map((name) => ({ name, bot: true }))],
+  })
+const people = (n: number, seed = 1) =>
+  new Match(dict, lex, { seed, level: 'medium', seats: Array.from({ length: n }, (_, i) => ({ name: 'P' + i, bot: false })) })
 
 /** Every tile is in exactly one place, and every word on the board is legal. */
-function sound(g: SoloGame) {
+function sound(g: Match) {
   const s = g.s
   const all = [...s.closed, ...s.open, ...s.players.flatMap((p) => p.words.flatMap((w) => w.tiles))]
   expect(new Set(all).size).toBe(s.tiles.length)
@@ -18,7 +25,7 @@ function sound(g: SoloGame) {
 }
 
 function run(seed: number, level: Level, rivals: number) {
-  const g = new SoloGame(dict, lex, { seed, level, rivals })
+  const g = solo({ seed, level, rivals })
   let seconds = 0
   let slowest = 0
   while (g.d.mode !== 'over' && seconds < 1200) {
@@ -55,10 +62,10 @@ describe('solo games with an idle person', () => {
 describe('claiming', () => {
   it.each([1, 2, 3])('stays under 15 minutes when the person runs out every timer, %i rivals', (rivals) => {
     for (let seed = 0; seed < 5; seed++) {
-      const g = new SoloGame(dict, lex, { seed, level: 'medium', rivals })
+      const g = solo({ seed, level: 'medium', rivals })
       let seconds = 0
       while (g.d.mode !== 'over') {
-        g.claim()
+        g.claim(0)
         g.tick(0.1)
         seconds += 0.1
       }
@@ -67,20 +74,85 @@ describe('claiming', () => {
     }
   })
   it('stops the flips, and running out of time costs two flips', () => {
-    const g = new SoloGame(dict, lex, { seed: 3, level: 'easy', rivals: 1 })
-    expect(g.claim()).toBe(true)
+    const g = solo({ seed: 3, level: 'easy', rivals: 1 })
+    expect(g.claim(0)).toBe(true)
     const closed = g.s.closed.length
     for (let i = 0; i < BUILD_SECONDS * 10 - 1; i++) g.tick(0.1)
     expect(g.s.closed.length).toBe(closed)
     for (let i = 0; i < 3; i++) g.tick(0.1)
     expect(g.s.players[0].sitOut).toBe(2)
-    expect(g.claim()).toBe(false)
+    expect(g.claim(0)).toBe(false)
   })
   it('survives being saved and restored', () => {
-    const g = new SoloGame(dict, lex, { seed: 4, level: 'medium', rivals: 2 })
+    const g = solo({ seed: 4, level: 'medium', rivals: 2 })
     for (let i = 0; i < 900; i++) g.tick(0.1)
-    const again = new SoloGame(dict, lex, JSON.parse(JSON.stringify(g.d)) as SoloSave)
+    const again = new Match(dict, lex, JSON.parse(JSON.stringify(g.d)) as MatchSave)
     while (again.d.mode !== 'over') again.tick(0.1)
     sound(again)
+  })
+})
+
+describe('several people', () => {
+  it('stays under 15 minutes with six people who run out every timer', () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const g = people(6, seed)
+      g.maxLag = 0.3
+      let seconds = 0
+      while (g.d.mode !== 'over') {
+        for (let p = 0; p < 6; p++) g.claim(p, 0.05 * p)
+        // Someone passes in a round only by timing out, so keep the turns coming.
+        g.s.passes = 0
+        g.tick(0.1)
+        seconds += 0.1
+      }
+      expect(seconds).toBeLessThan(900)
+      expect(seconds).toBeGreaterThan(800)
+    }
+  })
+  it('gives a claim race to whoever reacted first, not to the shortest connection', () => {
+    const g = people(3)
+    g.maxLag = 0.25
+    g.tick(0.1)
+    expect(g.claim(0)).toBe(true)
+    g.tick(0.1)
+    expect(g.claim(2, 0.25)).toBe(true)
+    expect(g.d.mode).toBe('flip')
+    g.tick(0.1)
+    g.tick(0.1)
+    expect(isBuilding(g.d, 2)).toBe(true)
+  })
+  it('settles at once when nobody is on a slow connection', () => {
+    const g = people(2)
+    g.claim(1)
+    expect(isBuilding(g.d, 1)).toBe(true)
+    expect(g.claim(0)).toBe(false)
+  })
+  it('only lets the right person act', () => {
+    const g = people(2)
+    g.claim(1)
+    expect(g.submit(0, { kind: 'claim', own: [], open: [], words: [] }).ok).toBe(false)
+    g.giveUp(0)
+    expect(isBuilding(g.d, 1)).toBe(true)
+  })
+  it('shortens the turns of someone who dropped out', () => {
+    const g = people(2)
+    while (g.d.mode !== 'break') g.tick(0.1)
+    g.continueToPhase2()
+    g.setAway(g.s.turn, true)
+    const was = g.s.turn
+    for (let i = 0; i < 55; i++) g.tick(0.1)
+    expect(g.s.log.at(-1)).toMatchObject({ kind: 'pass', player: was })
+  })
+  it('carries on when one of three leaves, and ends when one is left', () => {
+    const g = people(3)
+    g.claim(2)
+    g.resign(2)
+    expect(g.d.mode).toBe('show')
+    while (g.d.mode !== 'break') g.tick(0.1)
+    g.continueToPhase2()
+    expect(g.s.turn).not.toBe(2)
+    g.resign(g.s.turn)
+    expect(g.d.mode).toBe('over')
+    expect(g.s.winners).toHaveLength(1)
   })
 })

@@ -1,4 +1,5 @@
-import type { SoloSave } from '../engine/solo'
+import type { MatchSave } from '../engine/match'
+import type { RoomSave } from '../net/room'
 import type { Level } from '../engine/ai'
 
 export interface Setup { level: Level; rivals: number }
@@ -21,9 +22,23 @@ const write = (key: string, value: unknown) => {
   }
 }
 
-export const loadGame = () => read<SoloSave | null>('solo', null)
-export const saveGame = (g: SoloSave | null) => write('solo', g)
+export const loadGame = () => read<MatchSave | null>('solo', null)
+export const saveGame = (g: MatchSave | null) => write('solo', g)
 export const loadSetup = () => read<Setup>('setup', { level: 'medium', rivals: 2 })
 export const saveSetup = (s: Setup) => write('setup', s)
 export const loadStats = () => read<Stats>('stats', { played: 0, won: 0, best: 0, bestWord: '', bestWordScore: 0 })
 export const saveStats = (s: Stats) => write('stats', s)
+export const loadName = () => read<string>('name', '')
+export const saveName = (n: string) => write('name', n)
+export const loadRoom = () => read<RoomSave | null>('room', null)
+export const saveRoom = (r: RoomSave | null) => write('room', r)
+
+/** Lets a phone back into its own seat after a reload. Only the host ever sees it. */
+export function seatToken(): string {
+  let token = read<string>('seat', '')
+  if (token.length < 8) {
+    token = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('')
+    write('seat', token)
+  }
+  return token
+}

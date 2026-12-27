@@ -193,8 +193,9 @@ export function failClaim(s: GameState, player: number): void {
 export function startPhase2(s: GameState, random: number): void {
   s.phase = 2
   const rank = (p: Player) => p.words.length * 1000 + p.words.reduce((n, w) => n + w.tiles.length, 0)
-  const least = Math.min(...s.players.map(rank))
-  const first = s.players.filter((p) => rank(p) === least)
+  const active = s.players.filter((p) => !p.resigned)
+  const least = Math.min(...active.map(rank))
+  const first = active.filter((p) => rank(p) === least)
   s.turn = first[Math.floor(random * first.length)].id
   s.players.forEach((p) => (p.sitOut = 0))
   s.log.push({ kind: 'phase2', player: s.turn })

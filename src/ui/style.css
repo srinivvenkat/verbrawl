@@ -113,3 +113,22 @@ li { --c: var(--p0); }
 .standings small { grid-column: 1 / -1; font-size: 14px; color: var(--soft); }
 @media (min-width: 640px) { .veil { place-items: center; } .side { grid-template-columns: 100px 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* Friends */
+.setup h2 { font: 400 22px/1.1 var(--title); text-align: left; }
+.home .heading { display: block; margin: 0; font: 400 32px/1.05 var(--title); text-align: left; }
+.field { display: grid; gap: 6px; text-align: left; font-weight: 600; }
+.field input { font: inherit; font-size: 17px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--tile); color: var(--ink); }
+.field input::placeholder { color: #6d6480; }
+.link { padding: 10px 12px; border-radius: 10px; background: var(--deep); font-size: 15px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.players { list-style: none; padding: 0; display: grid; gap: 6px; text-align: left; }
+.players li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 4px 2px 12px; border-radius: 10px; background: var(--deep); }
+.players span { flex: 1; color: var(--soft); font-size: 14px; }
+.lost { position: fixed; z-index: 9; inset: 0 0 auto; padding: 12px; background: var(--go); color: #fff; font-weight: 800; text-align: center; }
+.side[data-p='4'], li[data-p='4'] { --c: #b9f27a; }
+.side[data-p='5'], li[data-p='5'] { --c: #ffb27a; }
+.side h2 { overflow-wrap: anywhere; }
+.side h2 small { display: block; font-size: 13px; color: var(--soft); }
+.rivals[data-many] .chip { min-height: 34px; padding: 2px; }
+.rivals[data-many] .chip .tile { width: 20px; height: 28px; font-size: 15px; }
+.rivals[data-many] .side { padding-block: 4px; }
