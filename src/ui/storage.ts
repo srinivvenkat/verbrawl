@@ -1,3 +1,4 @@
+import { FLAT, SPACE, type FlatRules, type SpaceRules } from '../engine/config'
 import { playerScore, wordScore, type GameState } from '../engine/game'
 import type { MapSave } from '../engine/mapmatch'
 import type { MatchSave } from '../engine/match'
@@ -6,7 +7,7 @@ import type { Level } from '../engine/ai'
 
 /** space: Hyper space, steal from anywhere · flat: Flat Earth, played on a map */
 export type World = 'space' | 'flat'
-export interface Setup { level: Level; rivals: number; world: World }
+export interface Setup { level: Level; rivals: number; world: World; space: SpaceRules; flat: FlatRules }
 export interface Stats { played: number; won: number; best: number; bestWord: string; bestWordScore: number }
 
 // The keys do not contain the game's name, so renaming it keeps saved games.
@@ -28,7 +29,7 @@ const write = (key: string, value: unknown) => {
 
 export const loadGame = () => read<MatchSave | null>('solo', null)
 export const saveGame = (g: MatchSave | null) => write('solo', g)
-export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', ...read<Partial<Setup>>('setup', {}) }) as Setup
+export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', space: SPACE, flat: FLAT, ...read<Partial<Setup>>('setup', {}) }) as Setup
 export const saveSetup = (s: Setup) => write('setup', s)
 /** Games from before Flat Earth had two phases cannot be picked up again. */
 export const loadMap = () => {

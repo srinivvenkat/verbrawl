@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_SECONDS } from '../src/engine/config'
+import { SPACE } from '../src/engine/config'
 import { Lexicon } from '../src/engine/lexicon'
 import { playerScore } from '../src/engine/game'
 import { BOT_NAMES, isBuilding, Match, type MatchSave } from '../src/engine/match'
@@ -77,7 +77,7 @@ describe('claiming', () => {
     const g = solo({ seed: 3, level: 'easy', rivals: 1 })
     expect(g.claim(0)).toBe(true)
     const closed = g.s.closed.length
-    for (let i = 0; i < BUILD_SECONDS * 10 - 1; i++) g.tick(0.1)
+    for (let i = 0; i < SPACE.build * 10 - 1; i++) g.tick(0.1)
     expect(g.s.closed.length).toBe(closed)
     for (let i = 0; i < 3; i++) g.tick(0.1)
     expect(g.s.players[0].sitOut).toBe(2)

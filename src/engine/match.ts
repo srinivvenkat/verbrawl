@@ -1,4 +1,4 @@
-import { BUILD_SECONDS, FLIP_SECONDS, LAST_CALL_SECONDS, PHASE1_SECONDS, TURN_SECONDS } from './config'
+import { LAST_CALL_SECONDS, phase1Seconds, SPACE, type SpaceRules } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import {
   applyMove, checkMove, createGame, endTurn, failClaim, finish, flipTile, passTurn, safeWords, startPhase2,
@@ -40,6 +40,8 @@ export interface MatchSave {
   botLeft: number
   safeAtStart: number[]
   played: number
+  /** Missing in games saved before the settings could be changed. */
+  rules?: SpaceRules
   /** Which players are computer opponents. Missing in the first saved games, where only player 0 is a person. */
   bots?: boolean[]
   /** People whose phone has dropped out. */
@@ -67,15 +69,18 @@ export class Match {
   private readonly bots: Opponent[]
   private plans = new Map<number, { move: Move; left: number }>()
 
-  constructor(private readonly dict: Dictionary, lex: Lexicon, from: MatchSave | { seed: number; level: Level; seats: Seat[] }) {
+  constructor(private readonly dict: Dictionary, lex: Lexicon, from: MatchSave | { seed: number; level: Level; seats: Seat[]; rules?: SpaceRules }) {
     if ('version' in from) this.d = from
-    else
+    else {
+      const rules = from.rules ?? SPACE
       this.d = {
-        version: 1, state: createGame(from.seed, from.seats.map((p) => p.name)),
-        level: from.level, seed: from.seed, mode: 'flip', left: 0, flipLeft: FLIP_SECONDS,
-        phase1Left: PHASE1_SECONDS, builder: null, botMove: null, botLeft: 0, safeAtStart: [], played: 0,
+        version: 1, state: createGame(from.seed, from.seats.map((p) => p.name), rules.tiles), rules,
+        level: from.level, seed: from.seed, mode: 'flip', left: 0, flipLeft: rules.flip,
+        phase1Left: phase1Seconds(rules), builder: null, botMove: null, botLeft: 0, safeAtStart: [], played: 0,
         bots: from.seats.map((p) => p.bot), away: from.seats.map(() => false),
       }
+    }
+    this.d.rules ??= SPACE
     this.d.bots ??= this.s.players.map((p) => p.id > 0)
     this.d.away ??= this.s.players.map(() => false)
     this.rng = makeRng(this.d.seed ^ Math.round(this.d.played * 1000 + 7919))
@@ -125,7 +130,7 @@ export class Match {
       if (d.flipLeft > 0) return
       if (this.lastCall) return this.takeBreak()
       flipTile(this.s)
-      d.flipLeft = this.lastCall ? LAST_CALL_SECONDS : FLIP_SECONDS
+      d.flipLeft = this.lastCall ? LAST_CALL_SECONDS : this.d.rules!.flip
       return this.look()
     }
 
@@ -212,7 +217,7 @@ export class Match {
   private startBuild(player: number): void {
     this.d.mode = 'build'
     this.d.builder = player
-    this.d.left = BUILD_SECONDS
+    this.d.left = this.d.rules!.build
   }
 
   private fail(): void {
@@ -247,7 +252,7 @@ export class Match {
   private startTurn(): void {
     const d = this.d
     d.mode = 'turn'
-    d.left = TURN_SECONDS
+    d.left = d.rules!.turn
     d.botLeft = 2.5 + this.rng() * 2.5
     d.safeAtStart = safeWords(this.s, this.s.turn)
   }

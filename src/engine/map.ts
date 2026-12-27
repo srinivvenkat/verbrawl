@@ -1,4 +1,4 @@
-import { LETTER_COUNTS, MAP_RADIUS, RARE_LETTERS, ROUNDS, SCOUTS, VOWEL_SHARE } from './config'
+import { FLAT, LETTER_COUNTS, RARE_LETTERS, ROUNDS, SCOUTS, VOWEL_SHARE } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import { applyMove, checkSpelling, stolenStandsAlone, type GameState, type Move, type Spelling } from './game'
 import { makeRng, shuffle } from './rng'
@@ -42,9 +42,8 @@ export function grid(radius: number): Grid {
 
 export const isVowel = (letter: string) => 'aeiou'.includes(letter)
 
-export function createMapGame(seed: number, names: string[]): MapState {
+export function createMapGame(seed: number, names: string[], radius = FLAT.radius): MapState {
   const rng = makeRng(seed)
-  const radius = MAP_RADIUS[names.length]
   const { hexes, near, centre } = grid(radius)
   const bag = shuffle(Object.entries(LETTER_COUNTS).flatMap(([l, n]) => Array<string>(n * 2).fill(l)), rng)
   const vowels = bag.filter(isVowel)

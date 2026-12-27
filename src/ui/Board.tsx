@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { BUILD_SECONDS, FLIP_SECONDS, LAST_CALL_SECONDS, TURN_SECONDS } from '../engine/config'
+import { LAST_CALL_SECONDS, SPACE } from '../engine/config'
 import type { Dictionary } from '../engine/dictionary'
 import { playerScore, wordScore, type GameEvent, type GameState, type Word } from '../engine/game'
 import { canClaim, isBuilding, isLastCall, isTurn } from '../engine/match'
@@ -121,7 +121,8 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     redraw()
   }
 
-  const limit = d.mode === 'build' ? BUILD_SECONDS : d.mode === 'turn' ? TURN_SECONDS : isLastCall(s) ? LAST_CALL_SECONDS : FLIP_SECONDS
+  const rules = d.rules ?? SPACE
+  const limit = d.mode === 'build' ? rules.build : d.mode === 'turn' ? rules.turn : isLastCall(s) ? LAST_CALL_SECONDS : rules.flip
   const left = d.mode === 'build' || d.mode === 'turn' ? d.left : d.mode === 'flip' ? d.flipLeft : 0
   const actor = d.mode === 'build' ? d.builder! : d.mode === 'turn' ? s.turn : null
   const mine = s.players[me]
@@ -218,7 +219,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
       {(paused || d.paused) && !help && d.mode !== 'over' && (
         <PauseSheet table={table} hostPaused={d.paused} onResume={() => { setPaused(false); table.setPaused(false); redraw() }} onHelp={() => setHelp(true)} />
       )}
-      {help && <HowTo onClose={() => setHelp(false)} />}
+      {help && <HowTo rules={rules} onClose={() => setHelp(false)} />}
       {d.mode === 'over' && (
         <Sheet title={s.winners.includes(me) ? (s.winners.length > 1 ? 'You share the win' : 'You win!') : `${s.winners.map((w) => s.players[w].name).join(' and ')} ${s.winners.length > 1 ? 'win' : 'wins'}`}
           actions={

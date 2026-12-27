@@ -1,5 +1,4 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { MAP_TURN_SECONDS } from '../engine/config'
 import type { Dictionary } from '../engine/dictionary'
 import { playerScore, wordScore, type GameEvent, type GameState, type Word } from '../engine/game'
 import { borderOf, checkMapMove, isCapital, isVowel, scoutable as scoutableFor, type MapMove, type MapState } from '../engine/map'
@@ -252,7 +251,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
         <section className="earth" aria-label="Flat Earth">
           <p className="status" role="status" data-hint={hint ? true : undefined}>{hint || status}</p>
           <div className="timer" data-hot={(myTurn && d.left < 6) || undefined}>
-            <span style={{ transform: `scaleX(${myTurn ? Math.max(0, d.left / MAP_TURN_SECONDS) : 0})` }} />
+            <span style={{ transform: `scaleX(${myTurn ? Math.max(0, d.left / (s.phase === 1 ? d.rules.explore : d.rules.turn)) : 0})` }} />
           </div>
           <MapView s={s} looks={looks} onTap={tapHex} />
           <Key phase={s.phase} />
@@ -282,7 +281,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
         <PauseSheet table={{ kind: 'solo', leave: () => { saveMap(d); leave() }, end: () => { saveMap(null); end() } }}
           hostPaused={false} onResume={() => setPaused(false)} onHelp={() => setHelp(true)} />
       )}
-      {help && <MapHowTo onClose={() => setHelp(false)} />}
+      {help && <MapHowTo rules={d.rules} onClose={() => setHelp(false)} />}
       {d.mode === 'over' && (
         <Sheet title={s.winners.includes(ME) ? (s.winners.length > 1 ? 'You share the win' : 'You win!') : `${(s.winners.map((w) => s.players[w].name))} ${s.winners.length > 1 ? 'win' : 'wins'}`}
           actions={<><button className="go" onClick={again}>Play again</button><button className="plain" onClick={end}>Home</button></>}>

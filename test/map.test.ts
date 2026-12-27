@@ -8,7 +8,7 @@ import { dict } from './helpers'
 
 const lex = new Lexicon(dict)
 const start = (seed: number, level: Level, bots: boolean[]) =>
-  new MapMatch(dict, lex, { seed, level, seats: bots.map((bot, i) => ({ name: 'P' + i, bot })) })
+  new MapMatch(dict, lex, { seed, level, rules: { radius: bots.length === 4 ? 4 : 3, explore: 45, turn: 45 }, seats: bots.map((bot, i) => ({ name: 'P' + i, bot })) })
 
 /** Every hex has exactly one keeper, and every word is legal. */
 function sound(s: MapState) {
@@ -52,7 +52,7 @@ describe('the map', () => {
   it('gives everyone the same kind of start, apart from each other', () => {
     for (const n of [2, 3, 4])
       for (let seed = 0; seed < 50; seed++) {
-        const s = createMapGame(seed, Array.from({ length: n }, (_, i) => 'P' + i))
+        const s = createMapGame(seed, Array.from({ length: n }, (_, i) => 'P' + i), n)
         sound(s)
         for (const land of s.home) {
           expect(land.length).toBe(4)

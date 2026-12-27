@@ -17,7 +17,7 @@ There are two worlds. In Hyper space, tiles float in the open: race to claim the
 - `src/engine`: rules, dictionary, computer opponents and the solo game loop. No screen code, so a server can reuse it.
 - `src/net`: friends games. The host's phone runs the game (`room.ts`) and the others connect to it (`guest.ts`). `peer.ts` finds phones through PeerJS's free matchmaking service.
 - `src/ui`: the screens.
-- `src/engine/config.ts`: the game's name, timers, tile counts and letter values.
+- `src/engine/config.ts`: the game's name, letter values, and the standard settings (`SPACE` and `FLAT`) that players can change under Controls. `length.ts` works out the longest a game can take.
 - `src/engine/ai.ts`: `SKILLS` sets how strong each difficulty is.
 - `data/allow.txt`: words such as LEFT and BUILDING that stay legal although they look like verb forms or plurals.
 - `data/bot-skip.txt`: words people may play but computer opponents never do.

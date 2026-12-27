@@ -7,6 +7,7 @@ import { MapMatch } from '../engine/mapmatch'
 import { isCode } from '../net/peer'
 import { Board } from './Board'
 import { Choice, LEVELS } from './Choice'
+import { Controls, longest, mostRivals, rivalsIn } from './Controls'
 import { Friends } from './Friends'
 import { HowTo, MapHowTo } from './HowTo'
 import { MapBoard } from './MapBoard'
@@ -36,8 +37,8 @@ export function App() {
   const [saved, setSaved] = useState(loadGame)
   const [savedMap, setSavedMap] = useState(loadMap)
   const flat = setup.world === 'flat'
-  // A fourth player would need a bigger map, with hexes too small for a phone.
-  const rivals = flat ? Math.min(setup.rivals, 2) : setup.rivals
+  const rivals = rivalsIn(setup)
+  const [controls, setControls] = useState(false)
 
   useEffect(() => {
     loadDictionary().then((dict) => setWords({ dict, lex: new Lexicon(dict) }), () => setFailed(true))
@@ -62,8 +63,8 @@ export function App() {
     if (!words) return
     const seats = [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, rivals).map((name) => ({ name, bot: true }))]
     const from = { level: setup.level, seats, seed: Math.floor(Math.random() * 2 ** 31) }
-    if (flat) setMap(new MapMatch(words.dict, words.lex, from))
-    else play(new Match(words.dict, words.lex, from))
+    if (flat) setMap(new MapMatch(words.dict, words.lex, { ...from, rules: setup.flat }))
+    else play(new Match(words.dict, words.lex, { ...from, rules: setup.space }))
   }
   const canResume = flat ? savedMap : saved
   const resume = () => {
@@ -119,9 +120,13 @@ export function App() {
             </button>
           ))}
         </div>
-        <Choice label="Opponents" value={rivals} options={flat ? [[1, '1'], [2, '2']] : [[1, '1'], [2, '2'], [3, '3']]} onPick={(rivals) => choose({ ...setup, rivals })} />
+        <Choice label="Opponents" value={rivals} options={([[1, '1'], [2, '2'], [3, '3']] as [number, string][]).slice(0, mostRivals(setup))} onPick={(rivals) => choose({ ...setup, rivals })} />
         <Choice label="Difficulty" value={setup.level} options={LEVELS.map((l) => [l.id, l.name])} onPick={(level) => choose({ ...setup, level })} />
         <p className="note">{LEVELS.find((l) => l.id === setup.level)!.note}</p>
+        <button className="plain controls" onClick={() => setControls(true)}>
+          <b>Controls</b>
+          <span>{flat ? `${3 * setup.flat.radius * (setup.flat.radius + 1) + 1} hexes` : `${setup.space.tiles} tiles`}, {longest(setup)}</span>
+        </button>
         {canResume && <button className="go" disabled={!words} onClick={resume}>Resume game</button>}
         <button className={canResume ? 'plain' : 'go'} disabled={!words} onClick={start}>
           {failed ? 'The dictionary did not load' : words ? (canResume ? 'Start a new game' : 'Start game') : 'Loading words…'}
@@ -134,7 +139,8 @@ export function App() {
           {WORLDS.find((w) => w.id === setup.world)!.name}: {stats.won} won of {stats.played} played. Best score {stats.best}. Best word {stats.bestWord.toUpperCase()} for {stats.bestWordScore}.
         </p>
       )}
-      {help && (flat ? <MapHowTo onClose={() => setHelp(false)} /> : <HowTo onClose={() => setHelp(false)} />)}
+      {controls && <Controls setup={setup} onChange={choose} onClose={() => setControls(false)} />}
+      {help && (flat ? <MapHowTo rules={setup.flat} onClose={() => setHelp(false)} /> : <HowTo rules={setup.space} onClose={() => setHelp(false)} />)}
     </main>
   )
 }

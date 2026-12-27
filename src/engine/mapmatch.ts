@@ -1,5 +1,5 @@
 import type { Level } from './ai'
-import { MAP_TURN_SECONDS, SCOUTS } from './config'
+import { FLAT, SCOUTS, type FlatRules } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import { endTurn, passTurn, safeWords, startPhase2 } from './game'
 import type { Lexicon } from './lexicon'
@@ -21,6 +21,7 @@ export interface MapSave {
   safeAtStart: number[]
   played: number
   bots: boolean[]
+  rules: FlatRules
 }
 
 /** Runs one Flat Earth game. Like Match, it has no timers of its own: call tick() with the seconds that passed. */
@@ -29,10 +30,11 @@ export class MapMatch {
   private readonly rng: Rng
   private readonly bot: MapOpponent
 
-  constructor(private readonly dict: Dictionary, lex: Lexicon, from: MapSave | { seed: number; level: Level; seats: Seat[] }) {
+  constructor(private readonly dict: Dictionary, lex: Lexicon, from: MapSave | { seed: number; level: Level; seats: Seat[]; rules?: FlatRules }) {
     this.d = 'version' in from ? from : {
-      version: 2, state: createMapGame(from.seed, from.seats.map((p) => p.name)), level: from.level, seed: from.seed,
+      version: 2, state: createMapGame(from.seed, from.seats.map((p) => p.name), from.rules?.radius), level: from.level, seed: from.seed,
       mode: 'turn', left: 0, botLeft: 0, safeAtStart: [], played: 0, bots: from.seats.map((p) => p.bot),
+      rules: from.rules ?? FLAT,
     }
     this.rng = makeRng(this.d.seed ^ Math.round(this.d.played * 1000 + 7919))
     this.bot = new MapOpponent(lex, dict, this.d.level, this.rng)
@@ -93,7 +95,7 @@ export class MapMatch {
     const d = this.d
     this.s.scouts = this.s.phase === 1 ? SCOUTS : 0
     d.mode = 'turn'
-    d.left = MAP_TURN_SECONDS
+    d.left = this.s.phase === 1 ? d.rules.explore : d.rules.turn
     d.botLeft = 0.8
     d.safeAtStart = safeWords(this.s, this.s.turn)
   }

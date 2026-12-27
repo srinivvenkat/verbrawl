@@ -5,7 +5,7 @@ export const MAX_PLAYERS = 6
 export const NAME_LENGTH = 14
 
 /** What each phone is shown. Face-down letters are blanked out before this leaves the host. */
-export interface Shown extends Pick<MatchSave, 'state' | 'mode' | 'left' | 'flipLeft' | 'builder'> {
+export interface Shown extends Pick<MatchSave, 'state' | 'mode' | 'left' | 'flipLeft' | 'builder' | 'rules'> {
   away: boolean[]
   paused: boolean
 }
@@ -68,6 +68,6 @@ export function redact(d: MatchSave, paused: boolean): Shown {
       tiles: d.state.tiles.map((t) => (down.has(t.id) ? { id: t.id, letter: '?' } : t)),
       log: d.state.log.slice(-8),
     },
-    mode: d.mode, left: d.left, flipLeft: d.flipLeft, builder: d.builder, away: d.away ?? [], paused,
+    mode: d.mode, left: d.left, flipLeft: d.flipLeft, builder: d.builder, rules: d.rules, away: d.away ?? [], paused,
   }
 }

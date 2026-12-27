@@ -1,6 +1,6 @@
-import { LETTER_COUNTS, LETTER_VALUES, RARE_LETTERS, ROUNDS, SIT_OUT_FLIPS, START_OPEN } from './config'
+import { LETTER_COUNTS, LETTER_VALUES, RARE_LETTERS, ROUNDS, SIT_OUT_FLIPS, SPACE, START_OPEN } from './config'
 import type { Dictionary, Verdict } from './dictionary'
-import { makeRng, shuffle } from './rng'
+import { makeRng, shuffle, type Rng } from './rng'
 
 export interface Tile {
   id: number
@@ -70,9 +70,19 @@ export interface GameState {
 const no = (reason: string): Verdict => ({ ok: false, reason })
 const YES: Verdict = { ok: true }
 
-export function createGame(seed: number, names: string[]): GameState {
+/** `count` letters in the usual mix of vowels and consonants. */
+function drawLetters(count: number, rng: Rng): string[] {
+  const all = Object.entries(LETTER_COUNTS).flatMap(([l, n]) => Array<string>(n).fill(l))
+  if (count === all.length) return all
+  const bag = shuffle(Array<string[]>(Math.ceil(count / all.length)).fill(all).flat(), rng)
+  const vowel = (l: string) => 'aeiou'.includes(l)
+  const vowels = Math.round((count * all.filter(vowel).length) / all.length)
+  return [...bag.filter(vowel).slice(0, vowels), ...bag.filter((l) => !vowel(l)).slice(0, count - vowels)]
+}
+
+export function createGame(seed: number, names: string[], count = SPACE.tiles): GameState {
   const rng = makeRng(seed)
-  const letters = Object.entries(LETTER_COUNTS).flatMap(([l, n]) => Array<string>(n).fill(l))
+  const letters = drawLetters(count - 2, rng)
   letters.push(RARE_LETTERS[Math.floor(rng() * RARE_LETTERS.length)], '')
   const tiles = shuffle(letters, rng).map((letter, id) => ({ id, letter }))
   const closed = tiles.map((t) => t.id)

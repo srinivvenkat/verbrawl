@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-export function Sheet(p: { title: string; onClose?: () => void; children: ReactNode; actions?: ReactNode }) {
+export function Sheet(p: { title: string; onClose?: () => void; children: ReactNode; actions?: ReactNode; done?: string }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     box.current?.focus()
@@ -13,7 +13,7 @@ export function Sheet(p: { title: string; onClose?: () => void; children: ReactN
         <div className="body">{p.children}</div>
         <div className="buttons">
           {p.actions}
-          {p.onClose && <button className={p.actions ? 'plain' : 'go'} onClick={p.onClose}>Close</button>}
+          {p.onClose && <button className={p.actions && !p.done ? 'plain' : 'go'} onClick={p.onClose}>{p.done ?? 'Close'}</button>}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { BUILD_SECONDS, FLIP_SECONDS, MAP_TURN_SECONDS, ROUNDS, TURN_SECONDS } from '../engine/config'
+import { ROUNDS, type FlatRules, type SpaceRules } from '../engine/config'
 import { Sheet } from './Sheet'
 
 const Mini = ({ word }: { word: string }) => (
@@ -15,16 +15,16 @@ const Common = () => (
   </>
 )
 
-export function HowTo({ onClose }: { onClose: () => void }) {
+export function HowTo({ rules, onClose }: { rules: SpaceRules; onClose: () => void }) {
   return (
     <Sheet title="Hyper space" onClose={onClose}>
       <p>Everything floats within reach. Take any open letter, and later steal from anyone.</p>
       <h3>Phase 1: claim</h3>
-      <p>A tile turns over every {FLIP_SECONDS} seconds. Spot a word, tap Claim, and finish it within {BUILD_SECONDS} seconds. Miss it and you sit out two flips.</p>
+      <p>A tile turns over every {rules.flip} seconds. Spot a word, tap Claim, and finish it within {rules.build} seconds. Miss it and you sit out two flips.</p>
       <p>You can also mix open tiles with words you already have. Every tile you own must stay in a word.</p>
       <p className="example"><Mini word="CAT" /> + <Mini word="R" /> = <Mini word="CART" /></p>
       <h3>Phase 2: steal</h3>
-      <p>Take turns, {TURN_SECONDS} seconds each. Make one move or pass.</p>
+      <p>Take turns, {rules.turn} seconds each. Make one move or pass.</p>
       <ul>
         <li><b>Steal</b> a rival's whole word by combining it with your own tiles.</li>
         <li><b>Claim</b> open tiles, as in Phase 1.</li>
@@ -39,16 +39,16 @@ export function HowTo({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function MapHowTo({ onClose }: { onClose: () => void }) {
+export function MapHowTo({ rules, onClose }: { rules: FlatRules; onClose: () => void }) {
   return (
     <Sheet title="Flat Earth" onClose={onClose}>
       <p>Letters lie face down on a map. You start in a corner with four letters of your own. The hexes you hold are your land.</p>
       <h3>Phase 1: explore</h3>
-      <p>Take turns, {MAP_TURN_SECONDS} seconds each. Uncover two hexes next to your land, then make one move or pass. Blue hides a vowel and green hides a consonant.</p>
+      <p>Take turns, {rules.explore} seconds each. Uncover two hexes next to your land, then make one move or pass. Blue hides a vowel and green hides a consonant.</p>
       <p><b>Make a word</b> from your starting letters, your own words and open letters that touch your land. Every hex in the word becomes yours.</p>
       <p>Nobody can steal yet. Phase 1 ends when every hex is uncovered. Any hex you don't pick in time is picked for you.</p>
       <h3>Phase 2: steal</h3>
-      <p>Whoever has the fewest words goes first. There are {ROUNDS[2]} rounds with two players and {ROUNDS[3]} with three. Each turn, make one move or pass.</p>
+      <p>Whoever has the fewest words goes first. There are {ROUNDS[2]} rounds with two players, {ROUNDS[3]} with three and {ROUNDS[4]} with four. You have {rules.turn} seconds a turn to make one move or pass.</p>
       <ul>
         <li><b>Steal</b> a rival's whole word if any of its hexes touches your land. Mix it with your own letters. An anagram alone does not count.</li>
         <li><b>Make a word</b>, as in Phase 1.</li>
