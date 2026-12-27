@@ -219,3 +219,13 @@ li { --c: var(--p0); }
 .controls span { font-weight: 600; font-size: 15px; color: var(--soft); }
 .length { text-align: center; }
 .sheet .choice { margin-top: 6px; }
+
+/* Daily puzzle */
+.pips { display: flex; gap: 6px; }
+.pips span { flex: 1; height: 8px; border-radius: 4px; background: var(--line); opacity: .5; }
+.pips span[data-done] { background: var(--tile); opacity: 1; }
+.chip[data-new]:not([aria-pressed=true]) { box-shadow: 0 0 0 2px var(--tile); }
+.stars { font-size: 52px; line-height: 1; color: #ffd34d; }
+.stars span { color: var(--line); }
+.steps { padding: 0; list-style: none; display: grid; gap: 12px; }
+.steps li { display: grid; gap: 4px; font-weight: 600; }

@@ -9,10 +9,15 @@ npm test         # rules and full computer-played games
 npm run build    # one self-contained page: dist/index.html
 npm run android  # the Android app (see below)
 npm run words    # rebuild the dictionary after editing data/*.txt
+npm run puzzles  # add more daily puzzles
 ```
 
 There are two worlds. In Hyper space, tiles float in the open: race to claim them, then steal from anyone. In Flat Earth, tiles lie on a hex map: uncover it, make words from letters that touch your land, and steal from neighbours. Flat Earth is solo only for now.
 
+The daily puzzle gives everyone the same small Hyper space board and five Phase 2 moves, against a rival who never moves. The day changes at midnight on the player's own clock, and puzzle 1 was on 27 December 2026.
+
+- `src/engine/puzzle.ts`: the puzzle's rules, stars and shared result. `src/ui/Daily.tsx` is its screen.
+- `src/engine/puzzles.data.ts`: 730 boards made in advance, each with the best answer the solver in `puzzlemaker.ts` found. After the last one they start over. To add more, raise `COUNT` in `scripts/build-puzzles.mjs`. If a dictionary change breaks a best answer, `npm test` says which day.
 - `src/engine/map.ts`, `mapai.ts`, `mapmatch.ts`: Flat Earth's rules, computer opponents and game loop. `src/ui/MapBoard.tsx` and `MapView.tsx` draw it.
 - `src/engine`: rules, dictionary, computer opponents and the solo game loop. No screen code, so a server can reuse it.
 - `src/net`: friends games. The host's phone runs the game (`room.ts`) and the others connect to it (`guest.ts`). `peer.ts` finds phones through PeerJS's free matchmaking service.

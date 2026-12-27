@@ -15,7 +15,13 @@ export function webLink(code: string): string {
 /** Opens the phone's share sheet, or copies the invite where there is none. */
 export async function invite(code: string): Promise<'shared' | 'copied'> {
   const link = webLink(code)
-  const text = `Play ${APP_NAME} with me. Game code: ${showCode(code)}`
+  return share(`Play ${APP_NAME} with me. Game code: ${showCode(code)}`, link)
+}
+
+/** Shares a daily puzzle result with a link to the game. */
+export const shareResult = (text: string) => share(text, WEB_ADDRESS)
+
+async function share(text: string, link: string): Promise<'shared' | 'copied'> {
   if (Capacitor.isNativePlatform()) {
     await Share.share({ text, ...(link ? { url: link } : {}) })
     return 'shared'

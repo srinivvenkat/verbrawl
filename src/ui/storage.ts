@@ -1,5 +1,6 @@
 import { FLAT, SPACE, type FlatRules, type SpaceRules } from '../engine/config'
 import { playerScore, wordScore, type GameState } from '../engine/game'
+import type { Move } from '../engine/game'
 import type { MapSave } from '../engine/mapmatch'
 import type { MatchSave } from '../engine/match'
 import type { RoomSave } from '../net/room'
@@ -50,6 +51,30 @@ export function recordGame(s: GameState, me: number, world: World = 'space'): vo
   write(statsKey(world), {
     ...st, played: st.played + 1, won: st.won + (s.winners.includes(me) ? 1 : 0), best: Math.max(st.best, playerScore(s, me)),
   })
+}
+
+export interface DailySave { day: number; moves: Move[]; done: boolean }
+export interface DailyStats { played: number; streak: number; bestStreak: number; bestPercent: number; last: number }
+
+/** The moves played on one day's puzzle. Only the latest day is kept. */
+export function loadDaily(day: number): DailySave {
+  const saved = read<DailySave | null>('daily', null)
+  return saved?.day === day ? saved : { day, moves: [], done: false }
+}
+export const saveDaily = (d: DailySave) => write('daily', d)
+
+const loadDailyStats = () => read<DailyStats>('stats-daily', { played: 0, streak: 0, bestStreak: 0, bestPercent: 0, last: 0 })
+/** The record as of today: a missed day ends the streak. */
+export function dailyStats(day: number): DailyStats {
+  const st = loadDailyStats()
+  return st.last >= day - 1 ? st : { ...st, streak: 0 }
+}
+/** Counts a finished puzzle, once. */
+export function recordDaily(day: number, percent: number): void {
+  const st = dailyStats(day)
+  if (st.last >= day) return
+  const streak = st.streak + 1
+  write('stats-daily', { played: st.played + 1, streak, bestStreak: Math.max(st.bestStreak, streak), bestPercent: Math.max(st.bestPercent, percent), last: day })
 }
 
 export const loadName = () => read<string>('name', '')

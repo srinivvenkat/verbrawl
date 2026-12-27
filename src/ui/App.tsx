@@ -7,12 +7,14 @@ import { MapMatch } from '../engine/mapmatch'
 import { isCode } from '../net/peer'
 import { Board } from './Board'
 import { Choice, LEVELS } from './Choice'
+import { Daily } from './Daily'
 import { Controls, longest, mostRivals, rivalsIn } from './Controls'
 import { Friends } from './Friends'
 import { HowTo, MapHowTo } from './HowTo'
 import { MapBoard } from './MapBoard'
 import { soloTable, type Table } from './table'
-import { loadGame, loadMap, loadSetup, loadStats, saveGame, saveMap, saveSetup, type Setup, type World } from './storage'
+import { dayNumber, PUZZLE_MOVES } from '../engine/puzzle'
+import { dailyStats, loadDaily, loadGame, loadMap, loadSetup, loadStats, saveGame, saveMap, saveSetup, type Setup, type World } from './storage'
 
 /** Phones cannot connect to each other from inside another site's frame, such as a Claude page. */
 const canConnect = 'RTCPeerConnection' in window && window.self === window.top
@@ -36,6 +38,8 @@ export function App() {
   const [code, setCode] = useState(invited)
   const [saved, setSaved] = useState(loadGame)
   const [savedMap, setSavedMap] = useState(loadMap)
+  const [daily, setDaily] = useState<number | null>(null)
+  const [today, setToday] = useState(dayNumber)
   const flat = setup.world === 'flat'
   const rivals = rivalsIn(setup)
   const [controls, setControls] = useState(false)
@@ -56,6 +60,16 @@ export function App() {
     }
     addEventListener('hashchange', follow)
     return () => removeEventListener('hashchange', follow)
+  }, [])
+  // The page can stay open past midnight, so look again whenever it comes back into view.
+  useEffect(() => {
+    const look = () => setToday(dayNumber())
+    document.addEventListener('visibilitychange', look)
+    const timer = setInterval(look, 30_000)
+    return () => {
+      document.removeEventListener('visibilitychange', look)
+      clearInterval(timer)
+    }
   }, [])
   const play = (match: Match) =>
     setGame({ key: match.d.seed, table: soloTable(match, { leave: () => { saveGame(match.d); leave() }, end: () => { saveGame(null); leave() }, again: start }) })
@@ -87,6 +101,7 @@ export function App() {
 
   if (game && words) return <Board key={game.key} table={game.table} dict={words.dict} />
   if (map && words) return <MapBoard key={map.d.seed} match={map} dict={words.dict} leave={leave} end={() => { saveMap(null); leave() }} again={start} />
+  if (daily !== null && words) return <Daily key={daily} day={daily} dict={words.dict} leave={() => setDaily(null)} />
   if (friends)
     return (
       <Friends key={code} words={words} code={code} level={setup.level} rules={setup.space} onHome={() => {
@@ -97,6 +112,8 @@ export function App() {
     )
 
   const stats = loadStats(setup.world)
+  const puzzle = loadDaily(today)
+  const record = dailyStats(today)
   return (
     <main className="home">
       <h1 aria-label={APP_NAME}>
@@ -104,6 +121,18 @@ export function App() {
       </h1>
       <p className="lede">Grab letters, build words, then steal everyone else's.</p>
 
+      <section className="setup">
+        <h2>Daily puzzle</h2>
+        <p className="note">Everyone gets the same board. You get {PUZZLE_MOVES} moves.</p>
+        <button className={puzzle.done ? 'plain' : 'go'} disabled={!words} onClick={() => setDaily(today)}>
+          {puzzle.done ? 'See your result' : puzzle.moves.length ? `Resume puzzle ${today}` : `Play puzzle ${today}`}
+        </button>
+        {record.played > 0 && (
+          <p className="note">
+            {record.streak > 0 && `${record.streak} ${record.streak === 1 ? 'day' : 'days'} in a row. `}{record.played} played. Best result {record.bestPercent}%.
+          </p>
+        )}
+      </section>
       {canConnect && (
         <section className="setup">
           <button className="go" onClick={() => setFriends(true)}>Play with friends</button>

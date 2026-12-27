@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "words": "node scripts/build-words.mjs",
+    "puzzles": "node scripts/build-puzzles.mjs",
     "test": "vitest run",
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",

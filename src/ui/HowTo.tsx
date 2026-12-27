@@ -1,3 +1,4 @@
+import { PUZZLE_MOVES } from '../engine/puzzle'
 import { ROUNDS, type FlatRules, type SpaceRules } from '../engine/config'
 import { Sheet } from './Sheet'
 
@@ -5,10 +6,10 @@ const Mini = ({ word }: { word: string }) => (
   <span className="chip" role="img" aria-label={word}>{[...word].map((l, i) => <span key={i} className="tile">{l}</span>)}</span>
 )
 
-const Common = () => (
+const Common = ({ blank = true }: { blank?: boolean }) => (
   <>
       <h3>Scoring</h3>
-      <p>Add up a word's letter values and multiply by its length, so long words are worth far more. The blank scores nothing.</p>
+      <p>Add up a word's letter values and multiply by its length, so long words are worth far more.{blank && ' The blank scores nothing.'}</p>
       <h3>Which words count</h3>
       <p>At least 3 letters. No names, plurals or verb forms such as CATS, WALKED or RUNNING. RUNNER and UNDO are fine.</p>
       <p className="note">Words: ENABLE, public domain. Plurals and verb forms: AGID, © 2000–2016 Kevin Atkinson. How common a word is: SCOWL, © 2000–2016 Kevin Atkinson. Each is used under its free licence.</p>
@@ -35,6 +36,27 @@ export function HowTo({ rules, onClose }: { rules: SpaceRules; onClose: () => vo
       <h3>Building a word</h3>
       <p>Tap one of your words to loosen its letters, then tap letters in the order you want. Tap a placed letter to take it back. Use “+ Word” to spell a second word.</p>
       <Common />
+    </Sheet>
+  )
+}
+
+export function DailyHowTo({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Daily puzzle" onClose={onClose}>
+      <p>Everyone gets the same board each day. Score as much as you can in {PUZZLE_MOVES} moves. There is no clock, your rival never moves, and a move cannot be undone.</p>
+      <h3>Your moves</h3>
+      <ul>
+        <li><b>Steal</b> one of the rival's words by combining it with your own.</li>
+        <li><b>Claim</b> open letters, alone or mixed into your words.</li>
+        <li><b>Discard</b> letters you no longer want by leaving them out.</li>
+      </ul>
+      <p className="example"><Mini word="BARN" /> + their <Mini word="CAT" /> = <Mini word="CART" /> <Mini word="BAN" /></p>
+      <p>Every other letter must end up in a word. Turning their CAT into ACT does not count, because the letters have to mix with yours.</p>
+      <h3>Building a word</h3>
+      <p>Tap words to loosen their letters, then tap letters in the order you want. Use “+ Word” to spell a second word.</p>
+      <h3>Stars</h3>
+      <p>Your score is compared with the best answer our solver found. Two stars take 45% of it, and three take 65%.</p>
+      <Common blank={false} />
     </Sheet>
   )
 }
