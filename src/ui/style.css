@@ -191,11 +191,11 @@ li { --c: var(--p0); }
 .hex[data-back=sea][data-ready] .face { fill: #2f86e0; }
 .hex[data-back=land][data-ready] .face { fill: #3d9a5f; }
 .hex .mark { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
-.hex[data-p='0'] { --c: var(--p0); }
-.hex[data-p='1'] { --c: var(--p1); }
-.hex[data-p='2'] { --c: var(--p2); }
-.hex[data-p='3'] { --c: var(--p3); }
-.hex[data-p] .face { fill: color-mix(in srgb, var(--c) 62%, #0a3a50); }
+.hex[data-p='0'] { --c: var(--p0); --dim: #a26d6a; }
+.hex[data-p='1'] { --c: var(--p1); --dim: #49a3a1; }
+.hex[data-p='2'] { --c: var(--p2); --dim: #a2994e; }
+.hex[data-p='3'] { --c: var(--p3); --dim: #9a7dbc; }
+.hex[data-p] .face { fill: var(--dim); }
 .hex[data-p][data-ready] .face { fill: var(--c); }
 .hex .letter { font: 800 12px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
 .hex .any { font: 800 5.4px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
