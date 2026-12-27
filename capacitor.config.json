@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.srinivvenkat.verbrawl",
+  "appName": "Verbrawl",
+  "webDir": "dist",
+  "backgroundColor": "#2440b8",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "css"
+    }
+  }
+}

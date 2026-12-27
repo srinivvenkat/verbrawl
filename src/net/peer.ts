@@ -14,11 +14,19 @@ function options(): PeerOptions {
 
 /** Kept apart from the game's display name, so renaming the game does not break old links. */
 const PREFIX = 'verbrawl-room-'
+/** No 0, 1, I, L or O, which are easy to mix up when read aloud. */
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
 
+export const CODE_LENGTH = 6
+
 export const newCode = () =>
-  Array.from(crypto.getRandomValues(new Uint32Array(8)), (n) => LETTERS[n % LETTERS.length]).join('')
-export const isCode = (code: string) => new RegExp(`^[${LETTERS}]{8}$`).test(code)
+  Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (n) => LETTERS[n % LETTERS.length]).join('')
+/** Accepts a code however it was typed or pasted, on its own or inside an invite link. */
+export const readCode = (text: string) =>
+  text.trim().toLowerCase().replace(/^.*#join-/, '').replace(/[^a-z0-9]/g, '')
+/** How a code looks on screen: "ABC DEF". */
+export const showCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`.toUpperCase()
+export const isCode = (code: string) => new RegExp(`^[${LETTERS}]{${CODE_LENGTH}}$`).test(code)
 
 function wireFor(conn: DataConnection): Wire {
   let closed = false

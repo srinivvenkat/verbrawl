@@ -4,16 +4,16 @@ import { APP_NAME } from '../engine/config'
 import type { Dictionary } from '../engine/dictionary'
 import type { Lexicon } from '../engine/lexicon'
 import { Guest } from '../net/guest'
-import { dial, Host, isCode, newCode } from '../net/peer'
+import { dial, Host, isCode, newCode, readCode, showCode } from '../net/peer'
 import { MAX_PLAYERS, NAME_LENGTH, type LobbyPlayer } from '../net/protocol'
 import { Room } from '../net/room'
 import { Board } from './Board'
 import { Choice, LEVELS } from './Choice'
+import { invite, webLink } from './invite'
 import { loadName, loadRoom, saveName, saveRoom, seatToken } from './storage'
 import { guestTable, hostTable, type Table } from './table'
 
 type Words = { dict: Dictionary; lex: Lexicon }
-const linkFor = (code: string) => `${location.origin}${location.pathname}${location.search}#join-${code}`
 
 /** Calls back ten times a second with the time that passed, and redraws. */
 function useClock(step: (seconds: number) => void) {
@@ -78,7 +78,7 @@ export function Friends(p: { words: Words | null; code: string; level: Level; on
       ? <Hosting words={p.words} code={role.code} name={name} level={p.level} resume={role.resume} onHome={p.onHome} />
       : <Joining words={p.words} code={role.code} name={name} onHome={p.onHome} />
 
-  const code = p.code || typed.trim().toLowerCase().replace(/^.*#join-/, '')
+  const code = p.code || readCode(typed)
   const nameField = (
     <label className="field">Your name
       <input id="player-name" value={name} maxLength={NAME_LENGTH} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
@@ -97,8 +97,8 @@ export function Friends(p: { words: Words | null; code: string; level: Level; on
       {nameField}
       {old && <button className="go" disabled={!ready} onClick={() => go({ code: old.code, host: true, resume: true })}>{old.match ? 'Reopen your game' : 'Reopen your room'}</button>}
       <button className={old ? 'plain' : 'go'} disabled={!ready} onClick={() => go({ code: newCode(), host: true, resume: false })}>Host a new game</button>
-      <label className="field">Have a code?
-        <input id="room-code" value={typed} placeholder="8 letters and numbers" autoCapitalize="none" autoCorrect="off" onChange={(e) => setTyped(e.target.value)} />
+      <label className="field">Have a game code?
+        <input id="room-code" className="code" value={typed} placeholder="ABC DEF" autoCapitalize="characters" autoComplete="off" spellCheck={false} autoCorrect="off" onChange={(e) => setTyped(e.target.value)} />
       </label>
       <button className="plain" disabled={!ready || !isCode(code)} onClick={() => go({ code, host: false, resume: false })}>Join game</button>
       <button className="plain" onClick={p.onHome}>Home</button>
@@ -166,23 +166,22 @@ function Hosting(p: { words: Words; code: string; name: string; level: Level; re
     return <Board key={room.gameId} table={table.current.table} dict={p.words.dict} />
   }
 
-  const link = linkFor(room.code)
   const players = room.lobby()
   const share = async () => {
     try {
-      if (navigator.share) return await navigator.share({ title: APP_NAME, text: `Play ${APP_NAME} with me`, url: link })
-      await navigator.clipboard.writeText(link)
+      if ((await invite(room.code)) === 'shared') return
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      /* The person closed the share sheet, or copying is blocked. The link is on screen. */
+      /* The person closed the share sheet, or copying is blocked. The code is on screen. */
     }
   }
   const here = players.filter((q) => q.here).length
   return (
     <Page title="Invite friends">
-      <button className="go" onClick={share}>{copied ? 'Link copied' : 'Share invite link'}</button>
-      <p className="link">{link}</p>
+      <p className="note">Game code</p>
+      <p className="bigcode" aria-label={`Game code ${[...room.code].join(' ')}`}>{showCode(room.code)}</p>
+      <button className="go" onClick={share}>{copied ? 'Invite copied' : webLink(room.code) ? 'Share invite link' : 'Share code'}</button>
       <p className="note" role="status">{host.open ? 'Your room is open.' : host.problem || 'Opening your room…'} Your phone runs the game, so keep this page in front.</p>
       <Players players={players} you={0} onRemove={(i) => { room.remove(i); redraw() }} />
       <button className="plain" disabled={players.length >= MAX_PLAYERS} onClick={() => { room.addBot(); redraw() }}>Add a computer player</button>

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Lexicon } from '../src/engine/lexicon'
 import { Guest } from '../src/net/guest'
 import { cleanName, readMove, type Wire } from '../src/net/protocol'
+import { isCode, newCode, readCode, showCode } from '../src/net/peer'
 import { Room } from '../src/net/room'
 import { dict } from './helpers'
 
@@ -43,6 +44,17 @@ function setup() {
   }
   return { room, join, run, links }
 }
+
+describe('game codes', () => {
+  it('survive being shown, typed and pasted', () => {
+    const code = newCode()
+    expect(isCode(code)).toBe(true)
+    expect(readCode(showCode(code))).toBe(code)
+    expect(readCode(`  ${code.toUpperCase()} `)).toBe(code)
+    expect(readCode(`https://example.com/verbrawl/#join-${code}`)).toBe(code)
+    expect(isCode(readCode('ABC'))).toBe(false)
+  })
+})
 
 describe('a room', () => {
   it('fills the lobby, keeps names apart, and starts for everyone', async () => {

@@ -8,9 +8,14 @@
     "words": "node scripts/build-words.mjs",
     "test": "vitest run",
     "check": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "android": "npm run build && cap sync android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
     "@fontsource/figtree": "^6.0.0",
     "@fontsource/lilita-one": "^6.0.0",
     "peerjs": "^1.5.5",
@@ -18,6 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
