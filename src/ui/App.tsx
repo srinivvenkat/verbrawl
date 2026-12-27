@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { APP_NAME } from '../engine/config'
 import { loadDictionary, type Dictionary } from '../engine/dictionary'
@@ -17,7 +16,6 @@ import { loadGame, loadMap, loadSetup, loadStats, saveGame, saveMap, saveSetup, 
 
 /** Phones cannot connect to each other from inside another site's frame, such as a Claude page. */
 const canConnect = 'RTCPeerConnection' in window && window.self === window.top
-const ANDROID_APP = 'https://github.com/srinivvenkat/verbrawl/releases/latest/download/verbrawl.apk'
 const WORLDS: { id: World; name: string; note: string }[] = [
   { id: 'flat', name: 'Flat Earth', note: 'Explore a map, then steal from your neighbours. Take turns.' },
   { id: 'space', name: 'Hyper space', note: 'Race to claim floating letters, then steal from anyone.' },
@@ -135,7 +133,6 @@ export function App() {
         </button>
         <button className="plain" onClick={() => setHelp(true)}>How to play</button>
       </section>
-      {!Capacitor.isNativePlatform() && <a className="getapp" href={ANDROID_APP}>Get the Android app</a>}
 
       {stats.played > 0 && (
         <p className="stats">

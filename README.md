@@ -2,8 +2,6 @@
 
 A word game: claim letter tiles, build words, then steal everyone else's. Play solo against the computer, or live with up to five friends.
 
-[Play it in the browser](https://srinivvenkat.github.io/verbrawl/) or [get the Android app](https://github.com/srinivvenkat/verbrawl/releases/latest/download/verbrawl.apk) (Android 8 or newer). [What is new](https://github.com/srinivvenkat/verbrawl/releases/latest).
-
 ```
 npm install
 npm run dev      # play locally
@@ -30,7 +28,7 @@ Friends games need the page to be opened directly over https. They are hidden wh
 
 `android/` wraps the same page in an app with Capacitor. The page is inside the app, so solo games work offline. Friends join by typing the host's six-character game code; the app only needs the internet to connect the phones.
 
-`npm run android` needs Node 24, a JDK and the Android SDK (`ANDROID_HOME`). Set `VERBRAWL_KEYS` to the folder holding `verbrawl.jks` and `keystore.properties` to get a signed app at `android/app/build/outputs/apk/release/app-release.apk`. Never commit that folder: every update must be signed with the same key. Raise `versionCode` in `android/app/build.gradle` for each release. Attach the APK to a GitHub release as `verbrawl.apk`: the web version links to that name in the latest release.
+`npm run android` needs Node 24, a JDK and the Android SDK (`ANDROID_HOME`). Set `VERBRAWL_KEYS` to the folder holding `verbrawl.jks` and `keystore.properties` to get a signed app at `android/app/build/outputs/apk/release/app-release.apk`. Never commit that folder: every update must be signed with the same key. Raise `versionCode` in `android/app/build.gradle` for each release.
 
 ## Web version
 

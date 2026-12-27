@@ -45,7 +45,6 @@ i { color: var(--soft); font-style: normal; }
 .choice button[aria-pressed=true] { background: var(--tile); color: var(--ink); font-weight: 800; }
 .note, .stats { font-size: 15px; color: var(--soft); }
 .stats { max-width: 44ch; }
-.getapp { display: grid; place-items: center; min-height: 46px; padding: 0 14px; color: var(--paper); font-weight: 600; text-underline-offset: 3px; }
 
 /* Board */
 .game { height: 100%; max-width: 900px; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--mat); }
