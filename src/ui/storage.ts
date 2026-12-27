@@ -1,8 +1,12 @@
+import { playerScore, wordScore, type GameState } from '../engine/game'
+import type { MapSave } from '../engine/mapmatch'
 import type { MatchSave } from '../engine/match'
 import type { RoomSave } from '../net/room'
 import type { Level } from '../engine/ai'
 
-export interface Setup { level: Level; rivals: number }
+/** space: Hyper space, steal from anywhere · flat: Flat Earth, played on a map */
+export type World = 'space' | 'flat'
+export interface Setup { level: Level; rivals: number; world: World }
 export interface Stats { played: number; won: number; best: number; bestWord: string; bestWordScore: number }
 
 // The keys do not contain the game's name, so renaming it keeps saved games.
@@ -24,10 +28,25 @@ const write = (key: string, value: unknown) => {
 
 export const loadGame = () => read<MatchSave | null>('solo', null)
 export const saveGame = (g: MatchSave | null) => write('solo', g)
-export const loadSetup = () => read<Setup>('setup', { level: 'medium', rivals: 2 })
+export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', ...read<Partial<Setup>>('setup', {}) }) as Setup
 export const saveSetup = (s: Setup) => write('setup', s)
-export const loadStats = () => read<Stats>('stats', { played: 0, won: 0, best: 0, bestWord: '', bestWordScore: 0 })
-export const saveStats = (s: Stats) => write('stats', s)
+export const loadMap = () => read<MapSave | null>('flat', null)
+export const saveMap = (g: MapSave | null) => write('flat', g)
+
+// Hyper space keeps the key from before there were two worlds.
+const statsKey = (world: World) => (world === 'space' ? 'stats' : 'stats-flat')
+export const loadStats = (world: World) => read<Stats>(statsKey(world), { played: 0, won: 0, best: 0, bestWord: '', bestWordScore: 0 })
+
+/** Adds a finished game to the player's record. */
+export function recordGame(s: GameState, me: number, world: World = 'space'): void {
+  const st = loadStats(world)
+  const top = [...s.players[me].words].sort((a, b) => wordScore(s, b) - wordScore(s, a))[0]
+  if (top && wordScore(s, top) > st.bestWordScore) Object.assign(st, { bestWord: top.text, bestWordScore: wordScore(s, top) })
+  write(statsKey(world), {
+    ...st, played: st.played + 1, won: st.won + (s.winners.includes(me) ? 1 : 0), best: Math.max(st.best, playerScore(s, me)),
+  })
+}
+
 export const loadName = () => read<string>('name', '')
 export const saveName = (n: string) => write('name', n)
 export const loadRoom = () => read<RoomSave | null>('room', null)

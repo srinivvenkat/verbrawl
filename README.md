@@ -10,6 +10,9 @@ npm run build    # one self-contained page: dist/index.html
 npm run words    # rebuild the dictionary after editing data/*.txt
 ```
 
+There are two worlds. In Hyper space, tiles float in the open: race to claim them, then steal from anyone. In Flat Earth, tiles lie on a hex map: uncover it, make words from letters that touch your land, and steal from neighbours. Flat Earth is solo only for now.
+
+- `src/engine/map.ts`, `mapai.ts`, `mapmatch.ts`: Flat Earth's rules, computer opponents and game loop. `src/ui/MapBoard.tsx` and `MapView.tsx` draw it.
 - `src/engine`: rules, dictionary, computer opponents and the solo game loop. No screen code, so a server can reuse it.
 - `src/net`: friends games. The host's phone runs the game (`room.ts`) and the others connect to it (`guest.ts`). `peer.ts` finds phones through PeerJS's free matchmaking service.
 - `src/ui`: the screens.

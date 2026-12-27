@@ -96,7 +96,7 @@ export const playerScore = (s: GameState, p: number) =>
 const sorted = (text: string) => [...text].sort().join('')
 
 /** True if some of the new words use exactly the stolen letters, so nothing was combined. */
-function stolenStandsAlone(stolen: Spelling, words: Spelling[]): boolean {
+export function stolenStandsAlone(stolen: Spelling, words: Spelling[]): boolean {
   const letters = sorted(stolen.text)
   const ids = new Set(stolen.tiles)
   for (let pick = 1; pick < 1 << words.length; pick++) {
@@ -106,6 +106,18 @@ function stolenStandsAlone(stolen: Spelling, words: Spelling[]): boolean {
     if (tiles.length === ids.size && tiles.every((t) => ids.has(t))) return true
   }
   return false
+}
+
+/** Every word must match its tiles and be in the dictionary. */
+export function checkSpelling(s: GameState, dict: Dictionary, words: Spelling[]): Verdict {
+  for (const w of words) {
+    const fits = w.text.length === w.tiles.length &&
+      w.tiles.every((id, i) => (s.tiles[id].letter ? s.tiles[id].letter === w.text[i] : /[a-z]/.test(w.text[i])))
+    if (!fits) return no('Choose a letter for the blank')
+    const verdict = dict.check(w.text)
+    if (!verdict.ok) return verdict
+  }
+  return YES
 }
 
 /** Checks a move against every rule except whose turn it is. */
@@ -141,13 +153,8 @@ export function checkMove(s: GameState, dict: Dictionary, player: number, move: 
   if (move.kind === 'discard' && !left) return no('Leave out at least one tile to discard')
   if (move.kind !== 'discard' && left) return no(left === 1 ? 'One tile is left over' : `${left} tiles are left over`)
 
-  for (const w of move.words) {
-    const fits = w.text.length === w.tiles.length &&
-      w.tiles.every((id, i) => (s.tiles[id].letter ? s.tiles[id].letter === w.text[i] : /[a-z]/.test(w.text[i])))
-    if (!fits) return no('Choose a letter for the blank')
-    const verdict = dict.check(w.text)
-    if (!verdict.ok) return verdict
-  }
+  const spelled = checkSpelling(s, dict, move.words)
+  if (!spelled.ok) return spelled
   if (stolen && (!own.length || stolenStandsAlone(stolen, move.words)))
     return no(`Combine ${stolen.text.toUpperCase()} with your own tiles. An anagram is not enough`)
   return YES

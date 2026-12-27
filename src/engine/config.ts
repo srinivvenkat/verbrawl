@@ -24,3 +24,12 @@ export const LETTER_VALUES: Record<string, number> = {
   a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3, n: 1, o: 1,
   p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10,
 }
+
+/** Flat Earth, the map mode. */
+export const MAP_TURN_SECONDS = 45
+export const MAP_ROUNDS = 10
+/** Hexes a player may uncover each turn. */
+export const SCOUTS = 2
+/** Hexes from the middle of the map to its edge, by number of players. */
+export const MAP_RADIUS: Record<number, number> = { 2: 3, 3: 4, 4: 4 }
+export const VOWEL_SHARE = 0.42

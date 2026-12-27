@@ -25,7 +25,7 @@ export const SKILLS: Record<Level, Skill> = {
   hard: { tier: 3, maxLength: 12, alert: 0.9, spot: 0.5, spotSteal: 0.6, react: [1.5, 4] },
 }
 
-interface Option {
+export interface Option {
   kind: 'claim' | 'steal'
   own: Word[]
   words: string[]
@@ -51,7 +51,7 @@ function groups(words: Word[], max: number): Word[][] {
 }
 
 /** Turns words into tiles, using real letters first and the open blank last. */
-function layOut(s: GameState, o: Option): Move | null {
+export function layOut(s: GameState, o: Option): Move | null {
   const pool = [...o.own, ...(o.steal ? [o.steal.word] : [])].flatMap((w) =>
     w.tiles.map((id, i) => ({ id, letter: w.text[i], open: false })))
   if (o.kind === 'claim') for (const id of s.open) pool.push({ id, letter: s.tiles[id].letter, open: true })
@@ -78,10 +78,10 @@ function layOut(s: GameState, o: Option): Move | null {
 
 export class Opponent {
   constructor(
-    private readonly lex: Lexicon,
-    private readonly dict: Dictionary,
+    protected readonly lex: Lexicon,
+    protected readonly dict: Dictionary,
     readonly level: Level,
-    private readonly rng: Rng,
+    protected readonly rng: Rng,
   ) {}
 
   get skill() {
@@ -93,7 +93,7 @@ export class Opponent {
     return a + this.rng() * (b - a)
   }
 
-  private claims(s: GameState, player: number, chance: number, twoWords: boolean): Option[] {
+  protected claims(s: GameState, player: number, chance: number, twoWords: boolean): Option[] {
     const { tier, maxLength } = this.skill
     const limit = this.lex.ends[tier]
     const letters = s.open.map((id) => s.tiles[id].letter)
@@ -115,7 +115,7 @@ export class Opponent {
     return out
   }
 
-  private steals(s: GameState, player: number, chance: number): Option[] {
+  protected steals(s: GameState, player: number, chance: number): Option[] {
     const { tier, maxLength } = this.skill
     const limit = this.lex.ends[tier]
     const mine = s.players[player].words
@@ -177,7 +177,7 @@ export class Opponent {
   }
 
   /** What the next player could win back by stealing one of the new words. Words made in a steal are safe. */
-  private exposure(s: GameState, player: number, o: Option): number {
+  protected exposure(s: GameState, player: number, o: Option): number {
     if (o.kind === 'steal') return 0
     let next = (player + 1) % s.players.length
     while (s.players[next].resigned) next = (next + 1) % s.players.length

@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { BUILD_SECONDS, FLIP_SECONDS, LAST_CALL_SECONDS, TURN_SECONDS } from '../engine/config'
 import type { Dictionary } from '../engine/dictionary'
-import { playerScore, tileValue, wordScore, type GameEvent, type GameState, type Word } from '../engine/game'
+import { playerScore, wordScore, type GameEvent, type GameState, type Word } from '../engine/game'
 import { canClaim, isBuilding, isLastCall, isTurn } from '../engine/match'
-import { addRow, checkDraft, EMPTY, isEmpty, letterOf, refresh, tapLoose, tapOpen, tapOwn, tapPlaced, tapRival, toMove, type Draft } from './draft'
+import { addRow, checkDraft, EMPTY, isEmpty, refresh, tapLoose, tapOpen, tapOwn, tapRival, toMove, type Draft } from './draft'
 import { HowTo } from './HowTo'
 import { Sheet } from './Sheet'
-import { loadStats, saveStats } from './storage'
+import { recordGame } from './storage'
 import type { Table } from './table'
-
-const list = (words: string[]) => {
-  const up = words.map((w) => w.toUpperCase())
-  return up.length < 2 ? up.join('') : `${up.slice(0, -1).join(', ')} and ${up.at(-1)}`
-}
+import { list, PauseSheet, PickLetter, Standings, TileFace, Tray } from './shared'
 
 function describe(s: GameState, me: number, e: GameEvent | undefined): string {
   if (!e) return 'Tap letters to plan a word, then claim it.'
@@ -28,16 +24,6 @@ function describe(s: GameState, me: number, e: GameEvent | undefined): string {
     case 'resign': return `${who} left the game`
     default: return 'The game is over'
   }
-}
-
-function TileFace({ s, id, blank }: { s: GameState; id: number; blank?: string }) {
-  const t = s.tiles[id]
-  return (
-    <>
-      {(t.letter || blank || '').toUpperCase()}
-      <small>{t.letter ? tileValue(t) : ''}</small>
-    </>
-  )
 }
 
 export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
@@ -84,11 +70,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     if (d.mode !== 'over' || counted.current) return
     counted.current = true
     table.save()
-    const st = loadStats()
-    const top = [...s.players[me].words].sort((a, b) => wordScore(s, b) - wordScore(s, a))[0]
-    const score = playerScore(s, me)
-    if (top && wordScore(s, top) > st.bestWordScore) Object.assign(st, { bestWord: top.text, bestWordScore: wordScore(s, top) })
-    saveStats({ ...st, played: st.played + 1, won: st.won + (s.winners.includes(me) ? 1 : 0), best: Math.max(st.best, score) })
+    recordGame(s, me)
   }, [d.mode, s])
 
   useEffect(() => setError(''), [d.mode])
@@ -111,7 +93,6 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     if (!s.tiles[id].letter && !placed.has(id)) return setAsking(id)
     change(tapOpen(draft, id))
   }
-  const tapLooseTile = (id: number) => (s.tiles[id].letter ? change(tapLoose(draft, id)) : setAsking(id))
   const pickBlank = (letter: string) => {
     if (asking !== null) change({ ...tapLoose(draft, asking), blank: letter })
     setAsking(null)
@@ -173,7 +154,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     (mine.sitOut && d.mode === 'flip' ? `You can claim again after ${mine.sitOut} more ${mine.sitOut === 1 ? 'flip' : 'flips'}` : '')
 
   return (
-    <div className="game">
+    <div className="game" data-world="space">
       <header>
         <b>{s.phase === 1 ? 'Phase 1: claim' : `Phase 2: round ${round} of ${s.maxTurns / s.players.length}`}</b>
         <span>{s.phase === 1 ? (s.closed.length ? `${s.closed.length} tiles left` : 'No tiles left') : ''}</span>
@@ -213,34 +194,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
       </div>
 
       <footer>
-        <div className="tray">
-          {draft.loose.length > 0 && (
-            <div className="loose" aria-label="Letters to place">
-              {draft.loose.map((id) => (
-                <button key={id} className="tile" data-blank={!s.tiles[id].letter || undefined} aria-label={`Place ${letterOf(s, id, '') || 'blank'}`} onClick={() => tapLooseTile(id)}>
-                  <TileFace s={s} id={id} />
-                </button>
-              ))}
-            </div>
-          )}
-          {draft.rows.map((row, i) => {
-            const text = row.map((id) => letterOf(s, id, draft.blank)).join('')
-            const good = judging && row.length > 0 ? dict.check(text).ok : null
-            return (
-              <div key={i} className="row" data-active={(i === draft.active && draft.rows.length > 1) || undefined} data-good={good ?? undefined}
-                onClick={() => setDraft({ ...draft, active: i })}>
-                {row.map((id) => (
-                  <button key={id} className="tile" data-blank={!s.tiles[id].letter || undefined} aria-label={`Take back ${letterOf(s, id, draft.blank)}`}
-                    onClick={(e) => { e.stopPropagation(); change({ ...tapPlaced(s, draft, id), active: i }) }}>
-                    <TileFace s={s} id={id} blank={draft.blank} />
-                  </button>
-                ))}
-                {!row.length && <i>{draft.rows.length > 1 ? 'Next word' : 'Tap letters to spell a word'}</i>}
-                {good !== null && <em>{good ? '✓' : '✗'}</em>}
-              </div>
-            )
-          })}
-        </div>
+        <Tray s={s} dict={dict} draft={draft} judging={judging} onChange={change} onActive={(active) => setDraft({ ...draft, active })} onBlank={setAsking} />
         <p className="hint" role="alert">{hint}</p>
         <div className="actions">
           <button className="plain" disabled={isEmpty(draft)} onClick={() => change(EMPTY)}>Clear</button>
@@ -253,13 +207,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
         </div>
       </footer>
 
-      {asking !== null && (
-        <Sheet title="Blank tile: pick a letter" onClose={() => setAsking(null)}>
-          <div className="letters">
-            {[...'abcdefghijklmnopqrstuvwxyz'].map((l) => <button key={l} className="tile" onClick={() => pickBlank(l)}>{l.toUpperCase()}</button>)}
-          </div>
-        </Sheet>
-      )}
+      {asking !== null && <PickLetter onPick={pickBlank} onClose={() => setAsking(null)} />}
       {d.mode === 'break' && !stopped && (
         <Sheet title="Phase 2: steal" actions={table.kind !== 'guest' && <button className="go" onClick={() => { table.startPhase2(); redraw() }}>Start Phase 2</button>}>
           <p>Now take turns. Steal a rival's word by combining it with your own tiles, claim open tiles, discard, or pass.</p>
@@ -284,53 +232,5 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
         </Sheet>
       )}
     </div>
-  )
-}
-
-function PauseSheet(p: { table: Table; hostPaused: boolean; onResume: () => void; onHelp: () => void }) {
-  const [quitting, setQuitting] = useState(false)
-  const { kind, end, leave } = p.table
-  if (quitting)
-    return (
-      <Sheet title={kind === 'guest' ? 'Leave this game?' : 'End this game?'} actions={
-        <>
-          <button className="go" onClick={end}>{kind === 'guest' ? 'Leave' : 'End game'}</button>
-          <button className="plain" onClick={() => setQuitting(false)}>Keep playing</button>
-        </>
-      }>
-        <p>{kind === 'guest' ? 'You cannot come back to it. The others can keep playing.'
-          : kind === 'host' ? 'It ends for everyone, because your phone is running it.' : 'It will not be saved or counted.'}</p>
-      </Sheet>
-    )
-  const waiting = kind === 'guest' && p.hostPaused
-  return (
-    <Sheet title={kind === 'guest' && !waiting ? 'Menu' : 'Paused'} actions={
-      <>
-        {!waiting && <button className="go" onClick={p.onResume}>{kind === 'guest' ? 'Back to the game' : 'Resume'}</button>}
-        <button className="plain" onClick={p.onHelp}>How to play</button>
-        {leave && <button className="plain" onClick={leave}>Save and leave</button>}
-        <button className="plain" onClick={() => setQuitting(true)}>{kind === 'guest' ? 'Leave game' : 'End game'}</button>
-      </>
-    }>
-      <p>{waiting ? 'The host has paused the game, or their phone is on another screen.'
-        : kind === 'guest' ? 'The game keeps going while this is open.' : kind === 'host' ? 'The game is paused for everyone.' : 'The board is hidden until you resume.'}</p>
-    </Sheet>
-  )
-}
-
-function Standings({ s, me, best }: { s: GameState; me: number; best?: boolean }) {
-  const rows = s.players.map((p) => ({ p, score: playerScore(s, p.id), top: [...p.words].sort((a, b) => wordScore(s, b) - wordScore(s, a))[0] }))
-    .sort((a, b) => b.score - a.score)
-  const max = Math.max(1, rows[0].score)
-  return (
-    <ol className="standings">
-      {rows.map(({ p, score, top }) => (
-        <li key={p.id} data-p={(p.id - me + s.players.length) % s.players.length}>
-          <b>{p.id === me ? 'You' : p.name}</b><b>{score}</b>
-          <span className="bar"><span style={{ width: `${(score / max) * 100}%` }} /></span>
-          <small>{best && top ? `Best word: ${top.text.toUpperCase()}, ${wordScore(s, top)}` : `${p.words.length} ${p.words.length === 1 ? 'word' : 'words'}`}</small>
-        </li>
-      ))}
-    </ol>
   )
 }
