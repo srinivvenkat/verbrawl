@@ -4,10 +4,10 @@ export const APP_NAME = 'Verbrawl'
 export const MIN_WORD = 3
 export const START_OPEN = 3
 export const FLIP_SECONDS = 5
-export const BUILD_SECONDS = 10
+export const BUILD_SECONDS = 15
 export const SIT_OUT_FLIPS = 2
 export const LAST_CALL_SECONDS = 10
-export const PHASE1_SECONDS = 8 * 60
+export const PHASE1_SECONDS = 7.5 * 60
 export const TURN_SECONDS = 30
 
 /** Phase 2 is at most 12 turns in total. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BUILD_SECONDS } from '../src/engine/config'
 import { Lexicon } from '../src/engine/lexicon'
 import { playerScore } from '../src/engine/game'
 import { SoloGame, type SoloSave } from '../src/engine/solo'
@@ -52,11 +53,24 @@ describe('solo games with an idle person', () => {
 })
 
 describe('claiming', () => {
+  it.each([1, 2, 3])('stays under 15 minutes when the person runs out every timer, %i rivals', (rivals) => {
+    for (let seed = 0; seed < 5; seed++) {
+      const g = new SoloGame(dict, lex, { seed, level: 'medium', rivals })
+      let seconds = 0
+      while (g.d.mode !== 'over') {
+        g.claim()
+        g.tick(0.1)
+        seconds += 0.1
+      }
+      expect(seconds).toBeLessThan(900)
+      if (!seed) console.log(`stalling, ${rivals} rivals: ${(seconds / 60).toFixed(1)} min`)
+    }
+  })
   it('stops the flips, and running out of time costs two flips', () => {
     const g = new SoloGame(dict, lex, { seed: 3, level: 'easy', rivals: 1 })
     expect(g.claim()).toBe(true)
     const closed = g.s.closed.length
-    for (let i = 0; i < 99; i++) g.tick(0.1)
+    for (let i = 0; i < BUILD_SECONDS * 10 - 1; i++) g.tick(0.1)
     expect(g.s.closed.length).toBe(closed)
     for (let i = 0; i < 3; i++) g.tick(0.1)
     expect(g.s.players[0].sitOut).toBe(2)
