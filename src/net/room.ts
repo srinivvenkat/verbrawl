@@ -1,4 +1,5 @@
 import type { Level } from '../engine/ai'
+import { SPACE, type SpaceRules } from '../engine/config'
 import type { Dictionary, Verdict } from '../engine/dictionary'
 import type { Move } from '../engine/game'
 import type { Lexicon } from '../engine/lexicon'
@@ -26,6 +27,8 @@ export interface RoomSave {
   match: MatchSave | null
   gameId: number
   level: Level
+  /** Rooms saved before the host could change these do not have them. */
+  rules?: SpaceRules
 }
 
 /** The host's side of a friends game: who is here, the one true game, and what each phone may see. */
@@ -34,6 +37,7 @@ export class Room {
   match: Match | null = null
   gameId = 0
   level: Level
+  readonly rules: SpaceRules
   paused = false
   onChange: () => void = () => {}
   /** Seconds on a steady clock. Tests replace it. */
@@ -46,10 +50,11 @@ export class Room {
     readonly code: string,
     private readonly dict: Dictionary,
     private readonly lex: Lexicon,
-    host: { token: string; name: string; level: Level } | RoomSave,
+    host: { token: string; name: string; level: Level; rules?: SpaceRules } | RoomSave,
   ) {
     const member = (m: { token: string; name: string; bot: boolean }): Member => ({ ...m, wire: null, quiet: 0, lag: 0 })
     this.level = host.level
+    this.rules = host.rules ?? SPACE
     if ('members' in host) {
       this.members = host.members.map(member)
       this.gameId = host.gameId
@@ -63,7 +68,7 @@ export class Room {
 
   save(): RoomSave {
     return {
-      code: this.code, level: this.level, gameId: this.gameId,
+      code: this.code, level: this.level, rules: this.rules, gameId: this.gameId,
       members: this.members.map(({ token, name, bot }) => ({ token, name, bot })),
       match: this.match && this.match.d.mode !== 'over' ? this.match.d : null,
     }
@@ -194,7 +199,7 @@ export class Room {
     this.gameId++
     this.paused = false
     this.match = new Match(this.dict, this.lex, {
-      seed, level: this.level, seats: this.members.map(({ name, bot }) => ({ name, bot })),
+      seed, level: this.level, rules: this.rules, seats: this.members.map(({ name, bot }) => ({ name, bot })),
     })
     this.changed()
   }

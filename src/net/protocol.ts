@@ -41,7 +41,7 @@ export interface Wire {
 export const cleanName = (name: unknown) =>
   (typeof name === 'string' ? name : '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, NAME_LENGTH)
 
-const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length <= 60 && v.every((n) => Number.isInteger(n) && n >= 0)
+const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length <= 80 && v.every((n) => Number.isInteger(n) && n >= 0)
 const KINDS: MoveKind[] = ['claim', 'steal', 'discard']
 
 /** Never trust the shape of what arrives: rebuilds a move from its parts, or returns null. */

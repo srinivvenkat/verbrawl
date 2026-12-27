@@ -43,7 +43,7 @@ export function Controls({ setup, onChange, onClose }: { setup: Setup; onChange:
           <Choice label="Phase 2, time per turn" value={space.turn} options={seconds(15, 30, 45, 60)} onPick={(turn) => setSpace({ turn })} />
         </>
       )}
-      <p className="note">These apply to your next solo game.</p>
+      <p className="note">{flat ? 'These apply to your next solo game.' : 'These apply to your next solo game, and to friends games you host.'}</p>
     </Sheet>
   )
 }

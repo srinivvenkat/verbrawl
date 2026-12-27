@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { SPACE } from '../src/engine/config'
 import { Lexicon } from '../src/engine/lexicon'
 import { Guest } from '../src/net/guest'
 import { cleanName, readMove, type Wire } from '../src/net/protocol'
@@ -150,6 +151,23 @@ describe('a room', () => {
     g.send({ t: 'hello', token: 'Bo-token', name: 'Bo' })
     expect(again.match!.d.away).toEqual([false, false])
     expect(again.match!.s.closed.length).toBe(room.match!.s.closed.length)
+  })
+
+  it("plays by the host's settings, on every phone and after a reload", async () => {
+    const { room } = setup()
+    const rules = { tiles: 80, flip: 3, build: 20, turn: 45 }
+    const set = new Room('testcode', dict, lex, { ...room.save(), rules })
+    const [h, g] = pair()
+    set.join(h)
+    g.send({ t: 'hello', token: 'Bo-token', name: 'Bo' })
+    const heard: any[] = []
+    g.onMessage = (m) => heard.push(m)
+    set.start(5)
+    expect(Object.keys(set.match!.s.tiles)).toHaveLength(80)
+    expect(heard.at(-1).shown.rules).toEqual(rules)
+    expect(new Room('testcode', dict, lex, JSON.parse(JSON.stringify(set.save()))).rules).toEqual(rules)
+    // A room saved before hosts could choose uses the standard settings.
+    expect(new Room('testcode', dict, lex, { ...room.save(), rules: undefined }).rules).toEqual(SPACE)
   })
 
   it('goes back to the lobby with the same people, and adds computer players', async () => {

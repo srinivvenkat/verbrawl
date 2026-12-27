@@ -89,7 +89,7 @@ export function App() {
   if (map && words) return <MapBoard key={map.d.seed} match={map} dict={words.dict} leave={leave} end={() => { saveMap(null); leave() }} again={start} />
   if (friends)
     return (
-      <Friends key={code} words={words} code={code} level={setup.level} onHome={() => {
+      <Friends key={code} words={words} code={code} level={setup.level} rules={setup.space} onHome={() => {
         history.replaceState(null, '', location.pathname + location.search)
         setCode('')
         setFriends(false)

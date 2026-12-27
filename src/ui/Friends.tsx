@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Level } from '../engine/ai'
-import { APP_NAME } from '../engine/config'
+import { APP_NAME, type SpaceRules } from '../engine/config'
 import type { Dictionary } from '../engine/dictionary'
+import { longestSpace } from '../engine/length'
 import type { Lexicon } from '../engine/lexicon'
 import { Guest } from '../net/guest'
 import { dial, Host, isCode, newCode, readCode, showCode } from '../net/peer'
@@ -63,7 +64,7 @@ const Page = (p: { title: string; children: ReactNode }) => (
   </main>
 )
 
-export function Friends(p: { words: Words | null; code: string; level: Level; onHome: () => void }) {
+export function Friends(p: { words: Words | null; code: string; level: Level; rules: SpaceRules; onHome: () => void }) {
   const [name, setName] = useState(loadName)
   const [typed, setTyped] = useState('')
   const [role, setRole] = useState<{ code: string; host: boolean; resume: boolean } | null>(null)
@@ -75,7 +76,7 @@ export function Friends(p: { words: Words | null; code: string; level: Level; on
   }
   if (role && p.words)
     return role.host
-      ? <Hosting words={p.words} code={role.code} name={name} level={p.level} resume={role.resume} onHome={p.onHome} />
+      ? <Hosting words={p.words} code={role.code} name={name} level={p.level} rules={p.rules} resume={role.resume} onHome={p.onHome} />
       : <Joining words={p.words} code={role.code} name={name} onHome={p.onHome} />
 
   const code = p.code || readCode(typed)
@@ -120,13 +121,13 @@ function Players({ players, you, onRemove }: { players: LobbyPlayer[]; you: numb
   )
 }
 
-function Hosting(p: { words: Words; code: string; name: string; level: Level; resume: boolean; onHome: () => void }) {
+function Hosting(p: { words: Words; code: string; name: string; level: Level; rules: SpaceRules; resume: boolean; onHome: () => void }) {
   const [copied, setCopied] = useState(false)
   const live = useRef<{ room: Room; host: Host } | null>(null)
   const table = useRef<{ id: number; table: Table } | null>(null)
   if (!live.current) {
     const saved = p.resume ? loadRoom() : null
-    const room = new Room(p.code, p.words.dict, p.words.lex, saved ?? { token: seatToken(), name: p.name, level: p.level })
+    const room = new Room(p.code, p.words.dict, p.words.lex, saved ?? { token: seatToken(), name: p.name, level: p.level, rules: p.rules })
     live.current = { room, host: new Host(p.code, (wire) => room.join(wire)) }
     saveRoom(room.save())
   }
@@ -177,6 +178,8 @@ function Hosting(p: { words: Words; code: string; name: string; level: Level; re
     }
   }
   const here = players.filter((q) => q.here).length
+  const bots = players.filter((q) => q.bot).length
+  const minutes = Math.round(longestSpace(room.rules, Math.max(here, 2) - bots, bots) / 60)
   return (
     <Page title="Invite friends">
       <p className="note">Game code</p>
@@ -186,6 +189,7 @@ function Hosting(p: { words: Words; code: string; name: string; level: Level; re
       <Players players={players} you={0} onRemove={(i) => { room.remove(i); redraw() }} />
       <button className="plain" disabled={players.length >= MAX_PLAYERS} onClick={() => { room.addBot(); redraw() }}>Add a computer player</button>
       {players.some((q) => q.bot) && <Choice label="Computer difficulty" value={room.level} options={LEVELS.map((l) => [l.id, l.name])} onPick={(level) => { room.level = level; redraw() }} />}
+      <p className="note">{room.rules.tiles} tiles, up to {minutes} minutes. To change this before you host, pick Hyper space on the home screen and open Controls.</p>
       <button className="go" disabled={here < 2} onClick={() => { room.start(Math.floor(Math.random() * 2 ** 31)); redraw() }}>{here < 2 ? 'Waiting for players' : `Start with ${here} players`}</button>
       <button className="plain" onClick={close}>Close room</button>
     </Page>
