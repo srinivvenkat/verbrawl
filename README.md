@@ -7,6 +7,7 @@ npm install
 npm run dev      # play locally
 npm test         # rules and full computer-played games
 npm run build    # one self-contained page: dist/index.html
+npm run android  # the Android app (see below)
 npm run words    # rebuild the dictionary after editing data/*.txt
 ```
 
@@ -22,5 +23,15 @@ There are two worlds. In Hyper space, tiles float in the open: race to claim the
 - `data/bot-skip.txt`: words people may play but computer opponents never do.
 
 Friends games need the page to be opened directly over https. They are hidden when the page sits inside another site's frame, because connections between phones are blocked there.
+
+## Android app
+
+`android/` wraps the same page in an app with Capacitor. The page is inside the app, so solo games work offline. Friends join by typing the host's six-character game code; the app only needs the internet to connect the phones.
+
+`npm run android` needs Node 24, a JDK and the Android SDK (`ANDROID_HOME`). Set `VERBRAWL_KEYS` to the folder holding `verbrawl.jks` and `keystore.properties` to get a signed app at `android/app/build/outputs/apk/release/app-release.apk`. Never commit that folder: every update must be signed with the same key. Raise `versionCode` in `android/app/build.gradle` for each release.
+
+## Web version
+
+`dist/` can go on any https host as it is. Set `WEB_ADDRESS` in `src/ui/invite.ts` to its address so the Android app can share links as well as codes. On iPhones, Share > Add to Home Screen installs it.
 
 Word data: ENABLE (public domain), AGID (`data/AGID-README.txt`) and SCOWL (`data/SCOWL-COPYRIGHT.txt`).
