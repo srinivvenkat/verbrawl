@@ -32,6 +32,6 @@ Friends games need the page to be opened directly over https. They are hidden wh
 
 ## Web version
 
-`dist/` can go on any https host as it is. Set `WEB_ADDRESS` in `src/ui/invite.ts` to its address so the Android app can share links as well as codes. On iPhones, Share > Add to Home Screen installs it.
+Play at https://srinivvenkat.github.io/verbrawl/. Every push to `main` runs the tests and publishes `dist/` there (`.github/workflows/pages.yml`). If the address changes, update `WEB_ADDRESS` in `src/ui/invite.ts`, which the Android app uses to share links as well as codes. On iPhones, Share > Add to Home Screen installs it.
 
 Word data: ENABLE (public domain), AGID (`data/AGID-README.txt`) and SCOWL (`data/SCOWL-COPYRIGHT.txt`).
