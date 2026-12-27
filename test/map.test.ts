@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Level } from '../src/engine/ai'
 import { playerScore } from '../src/engine/game'
 import { Lexicon } from '../src/engine/lexicon'
-import { borderOf, canScout, checkMapMove, createMapGame, grid, isVowel, landOf, type MapMove, type MapState } from '../src/engine/map'
+import { borderOf, checkMapMove, createMapGame, grid, isVowel, landOf, scoutable, type MapMove, type MapState } from '../src/engine/map'
 import { MapMatch } from '../src/engine/mapmatch'
 import { dict } from './helpers'
 
@@ -24,6 +24,7 @@ function sound(s: MapState) {
 function scene() {
   const s = createMapGame(1, ['A', 'B'])
   s.turn = 0
+  s.phase = 2
   const { near } = grid(s.radius)
   const lay = (ids: number[], text: string) => ids.forEach((id, i) => (s.tiles[id].letter = text[i]))
   const uncover = (ids: number[]) => {
@@ -73,7 +74,43 @@ describe('the map', () => {
     expect(g.scout(0, border[0])).toBe(true)
     expect(g.scout(1, border[1])).toBe(false)
     expect(g.scout(0, border[1])).toBe(true)
-    expect(canScout(g.s, 0, border[2])).toBe(false)
+    expect(scoutable(g.s, 0)).toEqual([])
+    g.pass(0)
+    expect(g.s.turn).toBe(1)
+  })
+})
+
+describe('phases', () => {
+  it('uncovers two hexes a turn even if nobody taps, then opens Phase 2 to stealing', () => {
+    const g = start(4, 'easy', [false, false])
+    let turns = 0
+    while (g.d.mode !== 'break') {
+      if (g.d.mode === 'turn') {
+        g.pass(g.s.turn)
+        turns++
+      }
+      g.tick(1.1)
+    }
+    expect(turns).toBe(14)
+    expect(g.s.closed).toEqual([])
+    g.continueToPhase2()
+    expect(g.s.phase).toBe(2)
+  })
+
+  it('lets a boxed-in player uncover any hidden hex', () => {
+    const { s, uncover } = scene()
+    s.phase = 1
+    uncover([...borderOf(s, 0)])
+    expect(scoutable(s, 0)).toEqual(s.closed)
+  })
+
+  it('has no stealing or letting go in Phase 1', () => {
+    const { s, give } = scene()
+    s.phase = 1
+    const cat = give(1, [...borderOf(s, 0)].slice(0, 3), 'cat')
+    const mine = give(0, s.closed.slice(0, 4), 'cart')
+    expect(why(s, { kind: 'steal', steal: { from: 1, word: cat }, own: [mine] })).toMatch(/Phase 2/)
+    expect(why(s, { kind: 'discard', own: [mine] })).toMatch(/Phase 2/)
   })
 })
 
@@ -164,8 +201,12 @@ describe('whole games', () => {
           sound(g.s)
           for (const p of g.s.players) expect(p.words.length + g.s.home[p.id].length).toBeGreaterThan(0)
           expect(g.d.mode).toBe('over')
+          expect(g.s.closed).toEqual([])
           // A person taking every second of every turn must still finish inside 15 minutes.
-          expect(seconds + 10 * 46).toBeLessThan(900)
+          const theirs = Math.ceil((g.s.tiles.length - 1 - 4 * n) / 2 / n) + g.s.maxTurns / n
+          expect(seconds + theirs * 46).toBeLessThan(900)
+          const at = g.s.log.findIndex((e) => e.kind === 'phase2')
+          expect(g.s.log.findIndex((e) => e.kind === 'steal') + 1 || Infinity).toBeGreaterThan(at)
           const count = (k: string) => g.s.log.filter((e) => e.kind === k).length
           const scores = g.s.players.map((p) => playerScore(g.s, p.id))
           const words = g.s.players.flatMap((p) => p.words)

@@ -1,4 +1,3 @@
-import { tileValue } from '../engine/game'
 import { grid, isVowel, type MapState } from '../engine/map'
 
 const SIZE = 10
@@ -15,16 +14,41 @@ const ICE = hexPoints(SIZE * 1.3)
 export interface HexLook {
   /** Whose land it is, or null for no man's land. */
   owner: number | null
-  /** hidden: still face down · open: free to take · far: open but out of reach · home: a starting letter · word: part of a word */
-  kind: 'hidden' | 'open' | 'far' | 'home' | 'word'
-  /** What the face shows. A rival's starting letter is '?'. */
+  /** hidden: still face down · open: uncovered and free · home: a starting letter · word: part of a word */
+  kind: 'hidden' | 'open' | 'home' | 'word'
+  /** What the face shows. A rival's starting letter shows nothing. */
   letter: string
   label: string
-  capital?: boolean
-  safe?: boolean
+  /** The player could use this hex now, or on their next turn. Everything else is dimmed. */
+  ready?: boolean
+  /** Worth pointing at: a hex to uncover, a word to steal, or a word being looked at. */
+  ring?: boolean
   used?: boolean
-  lit?: boolean
-  scout?: boolean
+}
+
+/** Closed padlock, 10 units wide, centred on 0,0. Marks words that cannot be stolen. */
+export const LOCK = 'M-3.6 -.6h7.2v5.2h-7.2ZM-2.2 -.6v-1.6a2.2 2.2 0 0 1 4.4 0v1.6h-1.3v-1.6a.9 .9 0 0 0 -1.8 0v1.6Z'
+const SEA = 'M-5 -1.5q1.25 -2 2.5 0t2.5 0t2.5 0t2.5 0M-5 2.5q1.25 -2 2.5 0t2.5 0t2.5 0t2.5 0'
+const HILLS = 'M-5.5 3.5L-1.5 -3.5L1 1L2.5 -1L5.5 3.5Z'
+
+/** What the marks mean, always in view under the map: the terrain in Phase 1, the locks in Phase 2. */
+export function Key({ phase }: { phase: MapState['phase'] }) {
+  const back = (name: string, d: string, text: string) => (
+    <span>
+      <svg className="hex" data-back={name} data-ready viewBox="-9 -10 18 20" aria-hidden="true"><polygon className="face" points={FACE} /><path className="mark" d={d} /></svg>
+      {text}
+    </span>
+  )
+  return (
+    <p className="key">
+      {phase === 1
+        ? <>{back('sea', SEA, 'Hidden vowel')}{back('land', HILLS, 'Hidden consonant')}</>
+        : <>
+            <span><svg className="hex" viewBox="-9 -10 18 20" aria-hidden="true"><polygon className="face" points={FACE} /><polygon className="ring" points={RING} /></svg>You can steal it</span>
+            <span><svg className="lock" viewBox="-5 -5 10 10" aria-hidden="true"><path d={LOCK} /></svg>Can't be stolen</span>
+          </>}
+    </p>
+  )
 }
 
 /** The Flat Earth map: a sheet of hexes inside a wall of ice. */
@@ -43,18 +67,14 @@ export function MapView({ s, looks, onTap }: { s: MapState; looks: HexLook[]; on
         return (
           <g key={id} className="hex" transform={`translate(${at[id].x} ${at[id].y})`} role="button" tabIndex={0} aria-label={k.label}
             data-kind={k.kind} data-p={k.owner ?? undefined} data-back={k.kind === 'hidden' ? (sea ? 'sea' : 'land') : undefined}
-            data-used={k.used || undefined} data-lit={k.lit || undefined} data-safe={k.safe || undefined} data-scout={k.scout || undefined}
+            data-used={k.used || undefined} data-ready={k.ready || undefined} data-ring={k.ring || undefined}
             onClick={() => onTap(id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(id) } }}>
             <polygon className="face" points={FACE} />
-            {(k.lit || k.safe || k.scout || k.kind === 'home') && <polygon className="ring" points={RING} />}
-            {k.kind === 'hidden'
-              ? <path className="mark" d={sea ? 'M-5 -1.5q1.25 -2 2.5 0t2.5 0t2.5 0t2.5 0M-5 2.5q1.25 -2 2.5 0t2.5 0t2.5 0t2.5 0' : 'M-5.5 3.5L-1.5 -3.5L1 1L2.5 -1L5.5 3.5Z'} />
-              : <>
-                  {k.letter ? <text className="letter" y="3.6">{k.letter.toUpperCase()}</text> : <text className="any" y="1.8">ANY</text>}
-                  {k.letter !== '?' && tile.letter && <text className="value" x="5.4" y="5.4">{tileValue(tile)}</text>}
-                </>}
-            {k.capital && <path className="star" transform="translate(0 -6.6)" d="M0 -2.1L.62 -.75L2 -.65L.95 .3L1.25 1.7L0 .95L-1.25 1.7L-.95 .3L-2 -.65L-.62 -.75Z" />}
+            {k.ring && <polygon className="ring" points={RING} />}
+            {k.kind === 'hidden' ? k.ready && <path className="mark" d={sea ? SEA : HILLS} />
+              : k.letter ? <text className="letter" y="4">{k.letter.toUpperCase()}</text>
+              : k.owner === null && <text className="any" y="1.8">ANY</text>}
           </g>
         )
       })}

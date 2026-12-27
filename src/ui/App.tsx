@@ -16,7 +16,7 @@ import { loadGame, loadMap, loadSetup, loadStats, saveGame, saveMap, saveSetup, 
 /** Phones cannot connect to each other from inside another site's frame, such as a Claude page. */
 const canConnect = 'RTCPeerConnection' in window && window.self === window.top
 const WORLDS: { id: World; name: string; note: string }[] = [
-  { id: 'flat', name: 'Flat Earth', note: 'Explore a map and steal from your neighbours. Take turns.' },
+  { id: 'flat', name: 'Flat Earth', note: 'Explore a map, then steal from your neighbours. Take turns.' },
   { id: 'space', name: 'Hyper space', note: 'Race to claim floating letters, then steal from anyone.' },
 ]
 const invited = () => {
@@ -36,6 +36,8 @@ export function App() {
   const [saved, setSaved] = useState(loadGame)
   const [savedMap, setSavedMap] = useState(loadMap)
   const flat = setup.world === 'flat'
+  // A fourth player would need a bigger map, with hexes too small for a phone.
+  const rivals = flat ? Math.min(setup.rivals, 2) : setup.rivals
 
   useEffect(() => {
     loadDictionary().then((dict) => setWords({ dict, lex: new Lexicon(dict) }), () => setFailed(true))
@@ -58,7 +60,7 @@ export function App() {
     setGame({ key: match.d.seed, table: soloTable(match, { leave: () => { saveGame(match.d); leave() }, end: () => { saveGame(null); leave() }, again: start }) })
   const start = () => {
     if (!words) return
-    const seats = [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, setup.rivals).map((name) => ({ name, bot: true }))]
+    const seats = [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, rivals).map((name) => ({ name, bot: true }))]
     const from = { level: setup.level, seats, seed: Math.floor(Math.random() * 2 ** 31) }
     if (flat) setMap(new MapMatch(words.dict, words.lex, from))
     else play(new Match(words.dict, words.lex, from))
@@ -117,7 +119,7 @@ export function App() {
             </button>
           ))}
         </div>
-        <Choice label="Opponents" value={setup.rivals} options={[[1, '1'], [2, '2'], [3, '3']]} onPick={(rivals) => choose({ ...setup, rivals })} />
+        <Choice label="Opponents" value={rivals} options={flat ? [[1, '1'], [2, '2']] : [[1, '1'], [2, '2'], [3, '3']]} onPick={(rivals) => choose({ ...setup, rivals })} />
         <Choice label="Difficulty" value={setup.level} options={LEVELS.map((l) => [l.id, l.name])} onPick={(level) => choose({ ...setup, level })} />
         <p className="note">{LEVELS.find((l) => l.id === setup.level)!.note}</p>
         {canResume && <button className="go" disabled={!words} onClick={resume}>Resume game</button>}

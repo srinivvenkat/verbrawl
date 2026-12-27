@@ -30,7 +30,11 @@ export const loadGame = () => read<MatchSave | null>('solo', null)
 export const saveGame = (g: MatchSave | null) => write('solo', g)
 export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', ...read<Partial<Setup>>('setup', {}) }) as Setup
 export const saveSetup = (s: Setup) => write('setup', s)
-export const loadMap = () => read<MapSave | null>('flat', null)
+/** Games from before Flat Earth had two phases cannot be picked up again. */
+export const loadMap = () => {
+  const saved = read<MapSave | null>('flat', null)
+  return saved?.version === 2 ? saved : null
+}
 export const saveMap = (g: MapSave | null) => write('flat', g)
 
 // Hyper space keeps the key from before there were two worlds.

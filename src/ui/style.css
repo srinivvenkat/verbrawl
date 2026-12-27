@@ -165,44 +165,51 @@ li { --c: var(--p0); }
 .game[data-world=flat] { --mat: #0d4a63; --deep: #0a3a50; --night: #072a3b; --line: #3f8fae; --soft: #cbe6f1; background: var(--mat); }
 .game[data-world=flat] header { padding-block: 2px; padding-top: max(2px, env(safe-area-inset-top)); }
 .game[data-world=flat] .tray { margin-block: 4px 8px; }
+.game[data-world=flat] .row { min-height: 50px; padding-block: 2px; }
 .game[data-world=flat] footer { padding-top: 0; }
 .game[data-world=flat] footer .side { margin-inline: -12px; }
 .slim { grid-template-columns: 62px 1fr; padding-block: 1px; }
-.slim .words { min-height: 38px; }
+.slim .words { min-height: 35px; }
 .slim h2 { display: flex; flex-direction: column; font-size: 13px; }
 .slim h2 b { font-size: 18px; }
 .slim h2 span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .earth .status[data-hint] { color: #ffd9a8; }
 .slim .words { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.slim .chip { flex: none; min-height: 36px; }
+.slim .chip { flex: none; min-height: 34px; }
 .slim .chip .tile, .mine.slim .chip .tile { width: 21px; height: 28px; font-size: 16px; }
 .chip[data-spot] { background: #fff; }
-.cap { color: var(--c); font-size: 15px; line-height: 1; padding: 0 2px; }
-.chip[data-spot] .cap, .chip[data-fresh] .cap { color: var(--ink); }
 .earth { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 6px 4px 4px; }
 .earth .status, .earth .timer { margin-inline: 8px; }
-.map { flex: 1 1 300px; width: 100%; min-height: min(318px, 86vw); max-height: 620px; }
+.map { flex: 1 1 300px; width: 100%; min-height: 270px; max-height: 620px; }
 .ice-under { fill: #5f9dbd; }
 .ice { fill: #e6f6fd; }
 .hex { cursor: pointer; outline: none; }
-.hex .face { fill: var(--tile); }
-.hex[data-back=sea] .face { fill: #2468b4; }
-.hex[data-back=land] .face { fill: #2f7549; }
-.hex .mark { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
-.hex[data-kind=far] .face { fill: #b8b09a; }
+.hex .face { fill: #8f9a98; }
+.hex[data-ready] .face { fill: var(--tile); }
+.hex[data-back=sea] .face { fill: #285d94; }
+.hex[data-back=land] .face { fill: #35694c; }
+.hex[data-back=sea][data-ready] .face { fill: #2f86e0; }
+.hex[data-back=land][data-ready] .face { fill: #3d9a5f; }
+.hex .mark { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
 .hex[data-p='0'] { --c: var(--p0); }
 .hex[data-p='1'] { --c: var(--p1); }
 .hex[data-p='2'] { --c: var(--p2); }
 .hex[data-p='3'] { --c: var(--p3); }
-.hex[data-p] .face { fill: var(--c); }
-.hex .letter { font: 800 10.5px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
+.hex[data-p] .face { fill: color-mix(in srgb, var(--c) 62%, #0a3a50); }
+.hex[data-p][data-ready] .face { fill: var(--c); }
+.hex .letter { font: 800 12px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
 .hex .any { font: 800 5.4px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
-.hex .value { font: 600 4.2px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
-.hex .star { fill: var(--ink); }
-.hex .ring { fill: none; stroke-width: 1.5; stroke: var(--ink); stroke-opacity: .45; stroke-dasharray: 1.6 1.6; }
-.hex[data-safe] .ring { stroke: #fff; stroke-opacity: 1; stroke-dasharray: 3 2; }
-.hex[data-lit] .ring { stroke: #fff; stroke-opacity: 1; stroke-width: 2; stroke-dasharray: none; }
-.hex[data-scout] .ring { stroke: #fff; stroke-opacity: 1; stroke-width: 1.4; stroke-dasharray: none; animation: beckon 1s ease-in-out infinite alternate; }
+/* Only things you can use now get full colour, and only things to tap next get an outline. */
+.hex .ring { fill: none; stroke: #fff; stroke-width: 2; }
+.hex[data-kind=hidden] .ring { animation: beckon 1s ease-in-out infinite alternate; }
+.key { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 13px; color: var(--soft); }
+.key span { display: inline-flex; align-items: center; gap: 5px; }
+.key .hex { width: 18px; height: 20px; cursor: default; }
+.lock { width: 14px; height: 14px; fill: var(--soft); }
+.chip .lock { margin-inline: 2px; }
+.chip[data-spot] .lock, .chip[data-fresh] .lock { fill: var(--ink); }
+.slim:not(.mine) .chip:not([data-steal], [data-spot], [data-fresh]) .tile { background: #a9aea6; box-shadow: inset 0 -3px 0 #7f867f; }
+.slim .chip[data-steal]:not([aria-pressed=true]) { box-shadow: 0 0 0 2px #fff inset; }
 @keyframes beckon { from { opacity: .35; } }
-.hex[data-used] .face, .hex[data-used] .letter, .hex[data-used] .value { opacity: .45; }
+.hex[data-used] .face, .hex[data-used] .letter { opacity: .45; }
 .hex:focus-visible .face { stroke: #fff; stroke-width: 1.5; }

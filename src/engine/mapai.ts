@@ -1,14 +1,14 @@
 import { layOut, Opponent, type Option } from './ai'
 import { LETTER_VALUES } from './config'
 import type { GameState, Word } from './game'
-import { borderOf, checkMapMove, grid, isCapital, isVowel, landOf, type MapMove, type MapState } from './map'
+import { borderOf, checkMapMove, grid, isCapital, isVowel, landOf, scoutable, type MapMove, type MapState } from './map'
 
 /** A computer opponent for Flat Earth. It sees only what a person in its seat could reach. */
 export class MapOpponent extends Opponent {
-  /** The hex to uncover next, or null when none touches its land. */
+  /** The hex to uncover next, or null when there are none left to uncover. */
   findScout(s: MapState, player: number): number | null {
     const border = borderOf(s, player)
-    const choices = s.closed.filter((id) => border.has(id))
+    const choices = scoutable(s, player)
     if (!choices.length) return null
     if (this.level === 'easy') return choices[Math.floor(this.rng() * choices.length)]
     // The backs show sea for vowels and land for consonants. It looks for what it lacks, then heads inland.
@@ -38,7 +38,7 @@ export class MapOpponent extends Opponent {
 
     const options = [
       ...this.claims(takes, player, spot, true).map((o) => ({ o, view: takes })),
-      ...this.steals(raids, player, spotSteal).map((o) => {
+      ...(s.phase === 1 ? [] : this.steals(raids, player, spotSteal)).map((o) => {
         // Starting letters cost nothing to use, so do not count them as points given up.
         for (const w of o.own) if (w.id < 0) o.gain += LETTER_VALUES[w.text]
         return { o, view: raids }

@@ -1,4 +1,4 @@
-import { LETTER_COUNTS, MAP_RADIUS, MAP_ROUNDS, RARE_LETTERS, SCOUTS, VOWEL_SHARE } from './config'
+import { LETTER_COUNTS, MAP_RADIUS, RARE_LETTERS, ROUNDS, SCOUTS, VOWEL_SHARE } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import { applyMove, checkSpelling, stolenStandsAlone, type GameState, type Move, type Spelling } from './game'
 import { makeRng, shuffle } from './rng'
@@ -10,7 +10,7 @@ export interface MapState extends GameState {
   home: number[][]
   /** The corner each player starts from. It counts as their land for good. */
   corners: number[]
-  /** Hexes the current player may still uncover. */
+  /** Hexes the current player still has to uncover. Only in Phase 1. */
   scouts: number
 }
 
@@ -67,7 +67,7 @@ export function createMapGame(seed: number, names: string[]): MapState {
     tiles: letters.map((letter, id) => ({ id, letter })),
     closed: rest, open: [centre], radius, home, corners, scouts: SCOUTS,
     players: names.map((name, id) => ({ id, name, words: [], sitOut: 0, resigned: false })),
-    phase: 2, turn: Math.floor(rng() * names.length), turnsTaken: 0, maxTurns: MAP_ROUNDS * names.length,
+    phase: 1, turn: Math.floor(rng() * names.length), turnsTaken: 0, maxTurns: ROUNDS[names.length] * names.length,
     passes: 0, nextWordId: 1, winners: [], log: [],
   }
 }
@@ -90,6 +90,8 @@ export function checkMapMove(s: MapState, dict: Dictionary, player: number, move
   const no = (reason: string): Verdict => ({ ok: false, reason })
   const me = s.players[player]
   if (s.phase === 'over' || me.resigned) return no('The game is over')
+  if (s.phase === 1 && move.steal) return no('Stealing starts in Phase 2, once every hex is uncovered')
+  if (s.phase === 1 && move.kind === 'discard') return no('You can only let go of letters in Phase 2')
   const own = move.own.map((id) => me.words.find((w) => w.id === id))
   if (own.some((w) => !w) || new Set(move.own).size !== own.length) return no('That word is no longer yours')
   if (move.home.some((id) => !s.home[player].includes(id))) return no('That letter is not one of your starting letters')
@@ -134,8 +136,13 @@ export function applyMapMove(s: MapState, player: number, move: MapMove): void {
   applyMove(s, player, move)
 }
 
-export const canScout = (s: MapState, player: number, id: number) =>
-  s.phase !== 'over' && s.turn === player && s.scouts > 0 && s.closed.includes(id) && borderOf(s, player).has(id)
+/** The hidden hexes a player may uncover: those next to their land or, when there are none, any at all. */
+export function scoutable(s: MapState, player: number): number[] {
+  if (s.phase !== 1 || s.turn !== player || !s.scouts) return []
+  const border = borderOf(s, player)
+  const near = s.closed.filter((id) => border.has(id))
+  return near.length ? near : s.closed
+}
 
 export function scout(s: MapState, id: number): void {
   s.closed = s.closed.filter((t) => t !== id)

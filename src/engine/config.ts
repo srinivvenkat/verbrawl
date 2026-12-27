@@ -27,9 +27,8 @@ export const LETTER_VALUES: Record<string, number> = {
 
 /** Flat Earth, the map mode. */
 export const MAP_TURN_SECONDS = 45
-export const MAP_ROUNDS = 10
-/** Hexes a player may uncover each turn. */
+/** Hexes uncovered on every Phase 1 turn, so Phase 1 always ends on time. Phase 2 lasts as long as in Hyper space. */
 export const SCOUTS = 2
 /** Hexes from the middle of the map to its edge, by number of players. */
-export const MAP_RADIUS: Record<number, number> = { 2: 3, 3: 4, 4: 4 }
+export const MAP_RADIUS: Record<number, number> = { 2: 3, 3: 3, 4: 4 }
 export const VOWEL_SHARE = 0.42

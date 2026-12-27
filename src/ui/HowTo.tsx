@@ -1,4 +1,4 @@
-import { BUILD_SECONDS, FLIP_SECONDS, MAP_ROUNDS, MAP_TURN_SECONDS, TURN_SECONDS } from '../engine/config'
+import { BUILD_SECONDS, FLIP_SECONDS, MAP_TURN_SECONDS, ROUNDS, TURN_SECONDS } from '../engine/config'
 import { Sheet } from './Sheet'
 
 const Mini = ({ word }: { word: string }) => (
@@ -43,20 +43,24 @@ export function MapHowTo({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Flat Earth" onClose={onClose}>
       <p>Letters lie face down on a map. You start in a corner with four letters of your own. The hexes you hold are your land.</p>
-      <h3>Your turn</h3>
-      <p>You have {MAP_TURN_SECONDS} seconds. First, uncover up to two hexes next to your land. Sea hides a vowel and mountains hide a consonant. Then make one move, or pass.</p>
+      <h3>Phase 1: explore</h3>
+      <p>Take turns, {MAP_TURN_SECONDS} seconds each. Uncover two hexes next to your land, then make one move or pass. Blue hides a vowel and green hides a consonant.</p>
+      <p><b>Make a word</b> from your starting letters, your own words and open letters that touch your land. Every hex in the word becomes yours.</p>
+      <p>Nobody can steal yet. Phase 1 ends when every hex is uncovered. Any hex you don't pick in time is picked for you.</p>
+      <h3>Phase 2: steal</h3>
+      <p>Whoever has the fewest words goes first. There are {ROUNDS[2]} rounds with two players and {ROUNDS[3]} with three. Each turn, make one move or pass.</p>
       <ul>
-        <li><b>Make a word</b> from your starting letters, your own words and open letters that touch your land. Every hex in the word becomes yours.</li>
         <li><b>Steal</b> a rival's whole word if any of its hexes touches your land. Mix it with your own letters. An anagram alone does not count.</li>
+        <li><b>Make a word</b>, as in Phase 1.</li>
         <li><b>Let go</b> of letters by leaving them out when you rebuild your words. They stay open on the map.</li>
       </ul>
-      <p className="example"><Mini word="CAT" /> + <Mini word="R" /> = <Mini word="CART" /></p>
-      <h3>Safe words</h3>
-      <p>The word that uses the starred hex in your corner is your capital. It can never be stolen. A word made by stealing is safe until its owner has had another turn.</p>
+      <p className="example"><Mini word="BARN" /> + their <Mini word="CAT" /> = <Mini word="CART" /> <Mini word="BAN" /></p>
+      <h3>Reading the map</h3>
+      <p>Bright hexes are ones you can use. Dimmed ones are out of reach or taken. An outline marks what to tap next: hexes to uncover in Phase 1, words you can steal in Phase 2.</p>
+      <h3>Locked words</h3>
+      <p>A padlock means a word cannot be stolen. The word that uses your corner hex is your capital, and it is always locked. A word made by stealing is safe until its owner has had another turn.</p>
       <h3>The North Pole</h3>
       <p>The blank tile in the middle can be any letter, for whoever gets there first.</p>
-      <h3>The end</h3>
-      <p>The game lasts {MAP_ROUNDS} rounds. It ends sooner if everyone passes without uncovering anything.</p>
       <Common />
     </Sheet>
   )
