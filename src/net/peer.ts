@@ -58,6 +58,8 @@ const MESSAGES: Record<string, string> = {
   network: 'Could not reach the matchmaking service. Check your connection',
   'server-error': 'The matchmaking service is not answering',
   'browser-incompatible': 'This browser cannot connect to other phones',
+  timeout: 'The matchmaking service is slow to answer. Trying again',
+  blocked: 'Found the room, but your phones could not link up directly. Keep the game open on the host’s phone, turn off any VPN on both, or connect one phone to the other’s hotspot. Trying again',
 }
 const explain = (type: string) => MESSAGES[type] ?? 'Could not connect. Trying again'
 
@@ -137,10 +139,14 @@ export function dial(code: string): Promise<Wire> {
       peer.destroy()
       reject(new Error(explain(type)))
     }
-    const timer = setTimeout(() => fail('timeout'), 12000)
+    let timer = setTimeout(() => fail('timeout'), 12000)
     peer.on('error', (e) => fail(e.type))
     peer.on('open', () => {
+      // From here the service would say if the room did not exist, so silence usually means no direct link.
+      clearTimeout(timer)
+      timer = setTimeout(() => fail('blocked'), 15000)
       const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' })
+      conn.on('error', () => fail('blocked'))
       conn.on('open', () => {
         clearTimeout(timer)
         const wire = wireFor(conn)
