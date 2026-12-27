@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { Lexicon } from '../src/engine/lexicon'
+import { playerScore } from '../src/engine/game'
+import { SoloGame, type SoloSave } from '../src/engine/solo'
+import type { Level } from '../src/engine/ai'
+import { dict } from './helpers'
+
+const lex = new Lexicon(dict)
+
+/** Every tile is in exactly one place, and every word on the board is legal. */
+function sound(g: SoloGame) {
+  const s = g.s
+  const all = [...s.closed, ...s.open, ...s.players.flatMap((p) => p.words.flatMap((w) => w.tiles))]
+  expect(new Set(all).size).toBe(s.tiles.length)
+  expect(all.length).toBe(s.tiles.length)
+  for (const w of s.players.flatMap((p) => p.words)) expect(dict.check(w.text).ok).toBe(true)
+}
+
+function run(seed: number, level: Level, rivals: number) {
+  const g = new SoloGame(dict, lex, { seed, level, rivals })
+  let seconds = 0
+  let slowest = 0
+  while (g.d.mode !== 'over' && seconds < 1200) {
+    const t0 = performance.now()
+    g.tick(0.1)
+    slowest = Math.max(slowest, performance.now() - t0)
+    seconds += 0.1
+    if (Math.round(seconds * 10) % 100 === 0) sound(g)
+  }
+  sound(g)
+  return { g, seconds, slowest }
+}
+
+describe('solo games with an idle person', () => {
+  for (const level of ['easy', 'medium', 'hard'] as Level[])
+    for (const rivals of [1, 3])
+      it(`${level}, ${rivals} rivals: finishes under 15 minutes with a sound board`, () => {
+        const rows = [1, 2, 3, 4, 5, 6].map((seed) => run(seed, level, rivals))
+        for (const r of rows) {
+          expect(r.g.d.mode).toBe('over')
+          expect(r.seconds).toBeLessThan(900)
+        }
+        const n = (f: (r: (typeof rows)[0]) => number) => (rows.reduce((a, r) => a + f(r), 0) / rows.length).toFixed(1)
+        const kinds = (k: string, phase2: boolean) => (r: (typeof rows)[0]) => {
+          const at = r.g.s.log.findIndex((e) => e.kind === 'phase2')
+          return r.g.s.log.filter((e, i) => e.kind === k && i > at === phase2).length
+        }
+        console.log(`${level} x${rivals}: ${n((r) => r.seconds / 60)} min, phase 1 claims ${n(kinds('claim', false))}, left open ${n((r) => r.g.s.open.length)}, ` +
+          `phase 2 steals ${n(kinds('steal', true))} claims ${n(kinds('claim', true))} passes ${n(kinds('pass', true))}, ` +
+          `best score ${n((r) => Math.max(...r.g.s.players.map((p) => playerScore(r.g.s, p.id))))}, slowest step ${Math.max(...rows.map((r) => r.slowest)).toFixed(0)} ms`)
+      }, 60000)
+})
+
+describe('claiming', () => {
+  it('stops the flips, and running out of time costs two flips', () => {
+    const g = new SoloGame(dict, lex, { seed: 3, level: 'easy', rivals: 1 })
+    expect(g.claim()).toBe(true)
+    const closed = g.s.closed.length
+    for (let i = 0; i < 99; i++) g.tick(0.1)
+    expect(g.s.closed.length).toBe(closed)
+    for (let i = 0; i < 3; i++) g.tick(0.1)
+    expect(g.s.players[0].sitOut).toBe(2)
+    expect(g.claim()).toBe(false)
+  })
+  it('survives being saved and restored', () => {
+    const g = new SoloGame(dict, lex, { seed: 4, level: 'medium', rivals: 2 })
+    for (let i = 0; i < 900; i++) g.tick(0.1)
+    const again = new SoloGame(dict, lex, JSON.parse(JSON.stringify(g.d)) as SoloSave)
+    while (again.d.mode !== 'over') again.tick(0.1)
+    sound(again)
+  })
+})

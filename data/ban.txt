@@ -1,0 +1,2 @@
+# Plurals and verb forms that AGID misses. Longer lists of the same kind are
+# caught by the "-S" rule in scripts/build-words.mjs.

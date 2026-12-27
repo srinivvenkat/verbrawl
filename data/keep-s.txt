@@ -1,0 +1,26 @@
+# Words ending in S that are not plurals, although the letters before the S are a word.
+apparatus
+banns
+bathos
+bogus
+cosmos
+ethos
+gratis
+mantis
+pathos
+kudos
+rhinoceros
+thermos
+chaos
+always
+perhaps
+besides
+sometimes
+alas
+gas
+bus
+yes
+lens
+atlas
+canvas
+pancreas

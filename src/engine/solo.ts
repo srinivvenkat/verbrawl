@@ -1,0 +1,214 @@
+import { BUILD_SECONDS, FLIP_SECONDS, LAST_CALL_SECONDS, PHASE1_SECONDS, TURN_SECONDS } from './config'
+import type { Dictionary, Verdict } from './dictionary'
+import {
+  applyMove, checkMove, createGame, endTurn, failClaim, flipTile, passTurn, safeWords, startPhase2,
+  type GameState, type Move,
+} from './game'
+import { Opponent, type Level } from './ai'
+import type { Lexicon } from './lexicon'
+import { makeRng, type Rng } from './rng'
+
+export const HUMAN = 0
+export const RIVALS = ['Mabel', 'Otto', 'Juno']
+
+/**
+ * flip: tiles turn over · build: someone has claimed · show: a pause to read what happened
+ * break: between the phases · turn: a Phase 2 turn · over: finished
+ */
+export type Mode = 'flip' | 'build' | 'show' | 'break' | 'turn' | 'over'
+
+export interface SoloSave {
+  version: 1
+  state: GameState
+  level: Level
+  seed: number
+  mode: Mode
+  /** Seconds left in the current mode. */
+  left: number
+  flipLeft: number
+  phase1Left: number
+  builder: number | null
+  botMove: Move | null
+  botLeft: number
+  safeAtStart: number[]
+  played: number
+}
+
+/** Runs one solo game. It has no timers of its own: call tick() with the seconds that passed. */
+export class SoloGame {
+  readonly d: SoloSave
+  private readonly rng: Rng
+  private readonly bots: Opponent[]
+  private plans = new Map<number, { move: Move; left: number }>()
+
+  constructor(private readonly dict: Dictionary, lex: Lexicon, from: SoloSave | { seed: number; level: Level; rivals: number }) {
+    if ('version' in from) this.d = from
+    else
+      this.d = {
+        version: 1, state: createGame(from.seed, ['You', ...RIVALS.slice(0, from.rivals)]),
+        level: from.level, seed: from.seed, mode: 'flip', left: 0, flipLeft: FLIP_SECONDS,
+        phase1Left: PHASE1_SECONDS, builder: null, botMove: null, botLeft: 0, safeAtStart: [], played: 0,
+      }
+    this.rng = makeRng(this.d.seed ^ Math.round(this.d.played * 1000 + 7919))
+    this.bots = this.s.players.map(() => new Opponent(lex, dict, this.d.level, this.rng))
+    if (this.d.mode === 'flip') this.look()
+  }
+
+  get s() {
+    return this.d.state
+  }
+
+  get lastCall() {
+    return this.s.phase === 1 && !this.s.closed.length
+  }
+
+  get canClaim() {
+    return this.d.mode === 'flip' && !this.s.players[HUMAN].sitOut && this.s.open.length > 0
+  }
+
+  get isBuilding() {
+    return this.d.mode === 'build' && this.d.builder === HUMAN
+  }
+
+  get isMyTurn() {
+    return this.d.mode === 'turn' && this.s.turn === HUMAN
+  }
+
+  tick(seconds: number): void {
+    const d = this.d
+    if (d.mode === 'over') return
+    d.played += seconds
+    if (this.s.phase === 1 && d.mode !== 'break') d.phase1Left -= seconds
+
+    if (d.mode === 'flip') {
+      if (d.phase1Left <= 0) return this.takeBreak()
+      for (const [player, plan] of this.plans) {
+        plan.left -= seconds
+        if (plan.left > 0) continue
+        this.plans.delete(player)
+        if (!this.s.players[player].sitOut && checkMove(this.s, this.dict, player, plan.move).ok) {
+          d.botMove = plan.move
+          d.botLeft = 1.5 + this.rng() * 1.5
+          return this.startBuild(player)
+        }
+      }
+      d.flipLeft -= seconds
+      if (d.flipLeft > 0) return
+      if (this.lastCall) return this.takeBreak()
+      flipTile(this.s)
+      d.flipLeft = this.lastCall ? LAST_CALL_SECONDS : FLIP_SECONDS
+      return this.look()
+    }
+
+    d.left -= seconds
+    if (d.mode === 'build') {
+      if (d.builder !== HUMAN && (d.botLeft -= seconds) <= 0) {
+        const player = d.builder!
+        applyMove(this.s, player, d.botMove!)
+        this.plans.delete(player)
+        this.show(2)
+      } else if (d.left <= 0) this.fail()
+    } else if (d.mode === 'show' && d.left <= 0) this.afterShow()
+    else if (d.mode === 'break' && d.left <= 0) this.continueToPhase2()
+    else if (d.mode === 'turn') {
+      if (this.s.turn !== HUMAN && (d.botLeft -= seconds) <= 0) this.play(this.bots[this.s.turn].findTurn(this.s, this.s.turn))
+      else if (d.left <= 0) this.play(null)
+    }
+  }
+
+  claim(): boolean {
+    if (!this.canClaim) return false
+    this.startBuild(HUMAN)
+    return true
+  }
+
+  /** The person's finished claim or Phase 2 move. A bad one changes nothing, so they can fix it. */
+  submit(move: Move): Verdict {
+    if (!this.isBuilding && !this.isMyTurn) return { ok: false, reason: 'It is not your turn' }
+    const verdict = checkMove(this.s, this.dict, HUMAN, move)
+    if (!verdict.ok) return verdict
+    if (this.isBuilding) {
+      applyMove(this.s, HUMAN, move)
+      this.show(1.2)
+    } else this.play(move)
+    return verdict
+  }
+
+  giveUp(): void {
+    if (this.isBuilding) this.fail()
+  }
+
+  pass(): void {
+    if (this.isMyTurn) this.play(null)
+  }
+
+  continueToPhase2(): void {
+    if (this.d.mode !== 'break') return
+    startPhase2(this.s, this.rng())
+    this.startTurn()
+  }
+
+  private startBuild(player: number): void {
+    this.d.mode = 'build'
+    this.d.builder = player
+    this.d.left = BUILD_SECONDS
+  }
+
+  private fail(): void {
+    failClaim(this.s, this.d.builder!)
+    this.show(1.5)
+  }
+
+  private show(seconds: number): void {
+    this.d.mode = 'show'
+    this.d.left = seconds
+    this.d.builder = null
+    this.d.botMove = null
+  }
+
+  private afterShow(): void {
+    const d = this.d
+    if (this.s.phase === 'over') d.mode = 'over'
+    else if (this.s.phase === 1) {
+      d.mode = 'flip'
+      // Nobody loses their thinking time because someone else claimed.
+      d.flipLeft = this.lastCall ? LAST_CALL_SECONDS : Math.max(d.flipLeft, 2)
+      this.look()
+    } else this.startTurn()
+  }
+
+  private takeBreak(): void {
+    this.plans.clear()
+    this.d.mode = 'break'
+    this.d.left = 20
+  }
+
+  private startTurn(): void {
+    const d = this.d
+    d.mode = 'turn'
+    d.left = TURN_SECONDS
+    d.botLeft = 2.5 + this.rng() * 2.5
+    d.safeAtStart = safeWords(this.s, this.s.turn)
+  }
+
+  private play(move: Move | null): void {
+    const player = this.s.turn
+    if (move) applyMove(this.s, player, move)
+    else passTurn(this.s)
+    endTurn(this.s, this.d.safeAtStart)
+    this.show(player === HUMAN ? 1.2 : move ? 3 : 1.5)
+  }
+
+  /** Lets each opponent look at the new board. A plan that still works is kept. */
+  private look(): void {
+    for (const p of this.s.players) {
+      if (p.id === HUMAN) continue
+      const plan = this.plans.get(p.id)
+      if (plan && checkMove(this.s, this.dict, p.id, plan.move).ok) continue
+      this.plans.delete(p.id)
+      if (p.sitOut) continue
+      const move = this.bots[p.id].findClaim(this.s, p.id)
+      if (move) this.plans.set(p.id, { move, left: this.bots[p.id].reactionTime() })
+    }
+  }
+}
