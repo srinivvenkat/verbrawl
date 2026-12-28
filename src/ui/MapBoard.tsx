@@ -55,7 +55,13 @@ export function MapBoard({ match, dict, leave, end, again }: {
   // On a short screen, start at the bottom so that your own corner is in view.
   const table = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (table.current) table.current.scrollTop = 9999
+    const down = () => {
+      if (table.current) table.current.scrollTop = 9999
+    }
+    down()
+    const turned = matchMedia('(orientation: landscape)')
+    turned.addEventListener('change', down)
+    return () => turned.removeEventListener('change', down)
   }, [])
 
   useEffect(() => {
@@ -251,7 +257,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
       </header>
 
       <div className="table" ref={table}>
-        {s.players.slice(1).map((p) => side(p.id))}
+        <div className="rivals">{s.players.slice(1).map((p) => side(p.id))}</div>
         <section className="earth" aria-label="Flat Earth">
           <p className="status" role="status" data-hint={hint ? true : undefined}>{hint || status}</p>
           <div className="timer" data-hot={(myTurn && d.left < 6) || undefined}>

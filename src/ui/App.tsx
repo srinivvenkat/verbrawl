@@ -115,7 +115,7 @@ export function App() {
   const puzzle = loadDaily(today)
   const record = dailyStats(today)
   return (
-    <main className="home">
+    <main className="home menu">
       <h1 aria-label={APP_NAME}>
         {[...APP_NAME].map((l, i) => <span key={i} className="tile" aria-hidden="true">{l.toUpperCase()}</span>)}
       </h1>
@@ -138,7 +138,7 @@ export function App() {
           <button className="go" onClick={() => setFriends(true)}>Play with friends</button>
         </section>
       )}
-      <section className="setup">
+      <section className="setup solo">
         <h2>Play solo</h2>
         <div className="worlds" role="group" aria-label="World">
           {WORLDS.map((w) => (

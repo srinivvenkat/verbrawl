@@ -7,6 +7,8 @@
   /* Android's WebView reports the status bar through its own variables. */
   --top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --title: 'Lilita One', 'Arial Rounded MT Bold', 'Arial Black', sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -231,3 +233,56 @@ li { --c: var(--p0); }
 .stars span { color: var(--line); }
 .steps { padding: 0; list-style: none; display: grid; gap: 12px; }
 .steps li { display: grid; gap: 4px; font-weight: 600; }
+
+/* A phone on its side: rivals on the left, the board in the middle, your letters and buttons on the right. */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 520px) {
+  .game { max-width: none; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(262px, 38%, 380px); padding-inline: var(--left) var(--right); }
+  .game header { grid-area: 1 / 2; padding-inline: 8px; }
+  .game header { gap: 6px; }
+  .game header b { font-size: 14px; line-height: 1.2; }
+  .game header span { font-size: 12px; line-height: 1.2; }
+  .game header .plain { flex: none; padding: 0 9px; font-size: 14px; }
+  .game footer, .game[data-world=flat] footer { grid-area: 2 / 2; display: flex; flex-direction: column; min-height: 0; padding: 4px 8px max(8px, var(--bottom)); }
+  .game[data-world=flat] header { padding-top: max(2px, var(--top)); }
+  .game[data-world=flat] footer .side { flex: none; margin-inline: -8px; padding-inline: 8px; }
+  .tray { flex: 1; max-height: none; min-height: 0; align-content: start; }
+  .hint { flex: none; line-height: 1.3; }
+  .actions { flex: none; }
+  .actions .plain { padding: 0 8px; font-size: 14px; }
+  .actions .go { padding: 0 6px; font-size: 18px; }
+
+  .table, .game[data-world] .table { grid-area: 1 / 1 / 3 / 2; display: grid; grid-template: minmax(0, 1fr) auto / minmax(116px, 2fr) 3fr; overflow: hidden; padding-top: var(--top); }
+  .rivals { grid-area: 1 / 1 / 3 / 2; align-content: start; overflow-y: auto; background: var(--deep); }
+  .rivals .side { grid-template-columns: 1fr; gap: 3px; padding: 5px 8px; }
+  .rivals .side h2, .game .mine h2 { display: flex; flex-direction: row; align-items: baseline; gap: 6px; }
+  .rivals .side h2 b, .game .mine h2 b { font-size: 18px; }
+  .rivals .words, .slim .words { min-height: 30px; }
+  .zone { overflow-y: auto; padding: 8px 10px; }
+  .table .mine { max-height: 45vh; overflow-y: auto; padding: 5px 10px; padding-bottom: max(5px, var(--bottom)); grid-template-columns: auto 1fr; }
+
+  /* Flat Earth: the map gets the full height, and its key moves under the rivals. */
+  .game[data-world=flat] .table { grid-template: auto auto minmax(0, 1fr) auto / minmax(116px, 2fr) 3fr; padding-bottom: var(--bottom); }
+  .game[data-world=flat] .rivals { grid-area: 1 / 1 / 4 / 2; }
+  .rivals .slim .words { flex-wrap: wrap; }
+  .earth { display: contents; }
+  .earth .status { grid-area: 1 / 2; margin: 4px 8px; line-height: 1.25; }
+  .earth .timer { grid-area: 2 / 2; }
+  .map { grid-area: 3 / 2 / 5 / 3; height: 100%; min-height: 0; max-height: none; padding: 4px; }
+  .key { grid-area: 4 / 1; justify-content: start; align-content: end; padding: 4px 8px; background: var(--deep); font-size: 12px; }
+
+  .home { padding-inline: max(16px, var(--left)) max(16px, var(--right)); }
+  .home .setup { width: min(100%, 520px); }
+  .menu { grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; align-items: start; gap: 14px 16px; padding-top: calc(12px + var(--top)); padding-bottom: calc(16px + var(--bottom)); }
+  .menu h1, .menu .lede, .menu .stats { grid-column: 1 / -1; }
+  .menu .lede { max-width: none; }
+  .menu h1 { margin: 12px 0 8px; }
+  .menu h1 .tile { width: 46px; height: 56px; font-size: 38px; }
+  .menu .setup { grid-column: 1; }
+  .menu .solo { grid-column: 2; grid-row: 3 / span 3; }
+
+  .veil { place-items: center; }
+  .sheet { width: min(100%, 720px); gap: 8px; padding: calc(10px + var(--top)) max(16px, var(--right)) max(10px, var(--bottom)) max(16px, var(--left)); }
+  .sheet h2 { font-size: 26px; }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; }
+  .buttons > * { flex: 1 1 auto; }
+}

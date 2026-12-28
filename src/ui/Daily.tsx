@@ -101,10 +101,12 @@ export function Daily({ day, dict, leave }: { day: number; dict: Dictionary; lea
       </header>
 
       <div className="table">
-        <section className="side" data-p="1" aria-label="Rival's words">
-          <h2>Rival <b>{playerScore(s, 1)}</b></h2>
-          {words(1, 'You took everything')}
-        </section>
+        <div className="rivals">
+          <section className="side" data-p="1" aria-label="Rival's words">
+            <h2>Rival <b>{playerScore(s, 1)}</b></h2>
+            {words(1, 'You took everything')}
+          </section>
+        </div>
         <section className="zone" aria-label="Open tiles">
           <p className="status" role="status">{describe(s)}</p>
           <div className="pips" aria-hidden="true">
