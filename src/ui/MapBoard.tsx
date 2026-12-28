@@ -180,24 +180,28 @@ export function MapBoard({ match, dict, leave, end, again }: {
   }))
   for (const id of s.open) {
     const letter = s.tiles[id].letter
-    const ready = border.has(id)
+    // Open letters cannot be part of a steal.
+    const ready = border.has(id) && !draft.steal
     looks[id] = {
-      owner: null, kind: 'open', letter: letter || (placed.has(id) ? draft.blank : ''), ready, used: placed.has(id),
-      label: `${letter || 'blank'}, ${ready ? 'open' : 'open but out of reach'}`,
+      owner: null, kind: 'open', letter: letter || (placed.has(id) ? draft.blank : ''), ready, used: placed.has(id), hollow: placed.has(id),
+      label: `${letter || 'blank'}, ${placed.has(id) ? 'in the word you are spelling' : ready ? 'free to use' : border.has(id) ? 'cannot be used in a steal' : 'out of reach'}`,
     }
   }
   for (const p of s.players) {
     const you = p.id === ME
     for (const id of s.home[p.id])
       looks[id] = {
-        owner: p.id, kind: 'home', letter: you ? s.tiles[id].letter : '', ready: you, used: placed.has(id),
-        label: you ? `${s.tiles[id].letter}, your starting letter` : `${p.name}'s starting letter`,
+        owner: p.id, kind: 'home', letter: you ? s.tiles[id].letter : '', ready: you, used: placed.has(id), hollow: placed.has(id),
+        label: you ? `${s.tiles[id].letter}, your starting letter, ${placed.has(id) ? 'in the word you are spelling' : 'free to use'}` : `${p.name}'s starting letter`,
       }
     for (const w of p.words) {
       const steal = canSteal(p.id, w)
       w.tiles.forEach((id, i) => {
         looks[id] = {
-          owner: p.id, kind: 'word', letter: w.text[i], used: placed.has(id), ready: you || steal || fresh.has(w.id) || spot === w.id,
+          owner: p.id, kind: 'word', letter: w.text[i], used: placed.has(id),
+          // Tapping a word loosens its letters, so they are free again until they are placed.
+          hollow: !picked(p.id, w) || placed.has(id),
+          ready: you || steal || fresh.has(w.id) || spot === w.id,
           ring: picked(p.id, w) || spot === w.id || fresh.has(w.id) || (steal && myTurn && !exploring && isEmpty(draft)),
           label: `${w.text[i]}, in ${you ? 'your' : `${p.name}'s`} word ${w.text}${you ? '' : steal ? ', you can steal it' : ', out of reach'}`,
         }
@@ -211,7 +215,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
     : !myTurn ? `${s.players[s.turn].name} is ${s.scouts ? 'exploring' : 'thinking'}`
     : exploring ? `Your turn: tap ${toUncover === 1 ? 'an outlined hex' : `${toUncover} outlined hexes`} to uncover`
     : s.players.some((p) => p.words.some((w) => canSteal(p.id, w))) ? 'Your turn: steal or make a word'
-    : 'Make a word from the bright letters, or pass'
+    : 'Use the bright solid letters, or pass'
   const rounds = s.maxTurns / s.players.length
   const round = Math.min(Math.floor(s.turnsTaken / s.players.length) + 1, rounds)
   const side = (id: number) => {

@@ -198,6 +198,8 @@ li { --c: var(--p0); }
 .hex[data-p] .face { fill: var(--dim); }
 .hex[data-p][data-ready] .face { fill: var(--c); }
 .hex .letter { font: 800 12px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
+.hex[data-hollow] .letter { fill: none; stroke: var(--ink); stroke-width: .8; stroke-linejoin: round; }
+.hex[data-kind=open]:not([data-ready]) :is(.letter, .any) { opacity: .5; }
 .hex .any { font: 800 5.4px Figtree, system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
 /* Only things you can use now get full colour, and only things to tap next get an outline. */
 .hex .ring { fill: none; stroke: #fff; stroke-width: 2; }
