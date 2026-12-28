@@ -35,7 +35,11 @@ const SEA = 'M-5 -1.5q1.25 -2 2.5 0t2.5 0t2.5 0t2.5 0M-5 2.5q1.25 -2 2.5 0t2.5 0
 const HILLS = 'M-5.5 3.5L-1.5 -3.5L1 1L2.5 -1L5.5 3.5Z'
 
 /** What the marks mean, always in view under the map: the letters, then the terrain in Phase 1 or the locks in Phase 2. */
-export function Key({ phase }: { phase: MapState['phase'] }) {
+export function Key({ phase, spare }: {
+  phase: MapState['phase']
+  /** Whether the player still has starting letters that are not in a word. */
+  spare: boolean
+}) {
   const back = (name: string, d: string, text: string) => (
     <span>
       <svg className="hex" data-back={name} data-ready viewBox="-9 -10 18 20" aria-hidden="true"><polygon className="face" points={FACE} /><path className="mark" d={d} /></svg>
@@ -51,6 +55,7 @@ export function Key({ phase }: { phase: MapState['phase'] }) {
   return (
     <p className="key">
       {letter({ 'data-ready': true }, 'Free to use')}
+      {spare && letter({ 'data-ready': true, 'data-p': 0 }, 'Your unused letter')}
       {letter({ 'data-ready': true, 'data-hollow': true, 'data-p': 0 }, 'Already in a word')}
       {letter({}, 'Too far away')}
       {phase === 1

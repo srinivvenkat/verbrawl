@@ -258,7 +258,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
             <span style={{ transform: `scaleX(${myTurn ? Math.max(0, d.left / (s.phase === 1 ? d.rules.explore : d.rules.turn)) : 0})` }} />
           </div>
           <MapView s={s} looks={looks} onTap={tapHex} />
-          <Key phase={s.phase} />
+          <Key phase={s.phase} spare={s.home[ME].length > 0} />
         </section>
       </div>
 

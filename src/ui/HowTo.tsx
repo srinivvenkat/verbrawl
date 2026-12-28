@@ -79,6 +79,7 @@ export function MapHowTo({ rules, onClose }: { rules: FlatRules; onClose: () => 
       <p className="example"><Mini word="BARN" /> + their <Mini word="CAT" /> = <Mini word="CART" /> <Mini word="BAN" /></p>
       <h3>Reading the map</h3>
       <p>A solid letter is free, and a hollow letter is already in a word. You can only use free letters that touch your land: those are bright, and the ones too far away are grey.</p>
+      <p>A solid letter in your own colour is a starting letter you haven't used yet. Only you can use it, and nobody can steal it.</p>
       <p>To use the hollow letters of your own word again, tap the word. They turn solid until you place them.</p>
       <p>An outline marks what to tap next: hexes to uncover in Phase 1, words you can steal in Phase 2.</p>
       <h3>Locked words</h3>
