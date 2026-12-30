@@ -15,6 +15,8 @@ export interface SpaceRules {
   build: number
   /** Seconds for a Phase 2 turn. */
   turn: number
+  /** Zen: no clocks. Phase 1 is played in turns too, and the game waits for a move or a pass. */
+  zen?: boolean
 }
 /** Flat Earth settings that players can change under Controls. */
 export interface FlatRules {
@@ -23,6 +25,8 @@ export interface FlatRules {
   /** Seconds for a turn in Phase 1, and in Phase 2. */
   explore: number
   turn: number
+  /** Zen: turns have no time limit. */
+  zen?: boolean
 }
 export const SPACE: SpaceRules = { tiles: 50, flip: 5, build: 15, turn: 30 }
 export const FLAT: FlatRules = { radius: 3, explore: 45, turn: 45 }

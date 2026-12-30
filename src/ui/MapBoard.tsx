@@ -42,6 +42,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
   again: () => void
 }) {
   const { d, s } = match
+  const zen = !!d.rules.zen
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [raw, setDraft] = useState<Draft>(EMPTY)
   const [paused, setPaused] = useState(false)
@@ -67,7 +68,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
   useEffect(() => {
     let last = performance.now()
     let sinceSave = 0
-    const save = () => saveMap(d.mode === 'over' ? null : d)
+    const save = () => saveMap(d.mode === 'over' ? null : d, zen)
     const timer = setInterval(() => {
       const now = performance.now()
       const step = Math.min(0.5, (now - last) / 1000)
@@ -84,21 +85,22 @@ export function MapBoard({ match, dict, leave, end, again }: {
     const hide = () => {
       if (!document.hidden || d.mode === 'over') return
       save()
-      setPaused(true)
+      // Without clocks there is nothing to stop.
+      if (!zen) setPaused(true)
     }
     document.addEventListener('visibilitychange', hide)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [match, d, stopped])
+  }, [match, d, stopped, zen])
 
   useEffect(() => {
     if (d.mode !== 'over' || counted.current) return
     counted.current = true
-    saveMap(null)
-    recordGame(s, ME, 'flat')
-  }, [d.mode, s])
+    saveMap(null, zen)
+    recordGame(s, ME, 'flat', zen)
+  }, [d.mode, s, zen])
 
   useEffect(() => {
     setError('')
@@ -260,9 +262,11 @@ export function MapBoard({ match, dict, leave, end, again }: {
         <div className="rivals">{s.players.slice(1).map((p) => side(p.id))}</div>
         <section className="earth" aria-label="Flat Earth">
           <p className="status" role="status" data-hint={hint ? true : undefined}>{hint || status}</p>
-          <div className="timer" data-hot={(myTurn && d.left < 6) || undefined}>
-            <span style={{ transform: `scaleX(${myTurn ? Math.max(0, d.left / (s.phase === 1 ? d.rules.explore : d.rules.turn)) : 0})` }} />
-          </div>
+          {!zen && (
+            <div className="timer" data-hot={(myTurn && d.left < 6) || undefined}>
+              <span style={{ transform: `scaleX(${myTurn ? Math.max(0, d.left / (s.phase === 1 ? d.rules.explore : d.rules.turn)) : 0})` }} />
+            </div>
+          )}
           <MapView s={s} looks={looks} onTap={tapHex} />
           <Key phase={s.phase} spare={s.home[ME].length > 0} />
         </section>
@@ -288,7 +292,7 @@ export function MapBoard({ match, dict, leave, end, again }: {
         </Sheet>
       )}
       {paused && !help && d.mode !== 'over' && (
-        <PauseSheet table={{ kind: 'solo', leave: () => { saveMap(d); leave() }, end: () => { saveMap(null); end() } }}
+        <PauseSheet table={{ kind: 'solo', leave: () => { saveMap(d, zen); leave() }, end: () => { saveMap(null, zen); end() } }}
           hostPaused={false} onResume={() => setPaused(false)} onHelp={() => setHelp(true)} />
       )}
       {help && <MapHowTo rules={d.rules} onClose={() => setHelp(false)} />}

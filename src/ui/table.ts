@@ -16,6 +16,8 @@ export interface Table {
   claim(): void
   submit(move: Move): Verdict
   pass(): void
+  /** Without clocks, only the host can move the game past someone whose phone has dropped out. */
+  passFor?: (player: number) => void
   giveUp(): void
   startPhase2(): void
   setPaused(paused: boolean): void
@@ -47,7 +49,7 @@ export function soloTable(match: Match, exits: Exits): Table {
     giveUp: () => match.giveUp(0),
     startPhase2: () => match.continueToPhase2(),
     setPaused: () => {},
-    save: () => saveGame(match.d.mode === 'over' ? null : match.d),
+    save: () => saveGame(match.d.mode === 'over' ? null : match.d, match.zen),
   }
   return table
 }
@@ -61,6 +63,7 @@ export function hostTable(room: Room, exits: Exits): Table {
     claim: () => void match.claim(0),
     submit: (move) => room.submitAsHost(move),
     pass: () => match.pass(0),
+    passFor: (player) => match.pass(player),
     giveUp: () => match.giveUp(0),
     startPhase2: () => match.continueToPhase2(),
     setPaused: (paused) => room.setPaused(paused),

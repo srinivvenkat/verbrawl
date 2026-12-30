@@ -62,10 +62,10 @@ export class MapMatch {
         d.left = 20
       } else this.startTurn()
     } else if (d.mode === 'break') {
-      if (d.left <= 0) this.continueToPhase2()
+      if (d.left <= 0 && !d.rules.zen) this.continueToPhase2()
     } else if (d.bots[this.s.turn]) {
       if ((d.botLeft -= seconds) <= 0) this.playBot()
-    } else if (d.left <= 0) this.finishTurn(null)
+    } else if (d.left <= 0 && !d.rules.zen) this.finishTurn(null)
   }
 
   scout(player: number, id: number): boolean {

@@ -14,6 +14,8 @@ npm run puzzles  # add more daily puzzles
 
 There are two worlds. In Hyper space, tiles float in the open: race to claim them, then steal from anyone. In Flat Earth, tiles lie on a hex map: uncover it, make words from letters that touch your land, and steal from neighbours. Flat Earth is solo only for now.
 
+Either world can be played as Timed or Zen. Zen has no time limits: Hyper space's Phase 1 is played in turns too (one tile turns over per turn, and it ends once every tile is open and everyone passes), and the game waits for each move or pass. It is the `zen` flag in the rules.
+
 The daily puzzle gives everyone the same small Hyper space board and five Phase 2 moves, against a rival who never moves. The day changes at midnight on the player's own clock, and puzzle 1 was on 27 December 2026.
 
 - `src/engine/puzzle.ts`: the puzzle's rules, stars and shared result. `src/ui/Daily.tsx` is its screen.

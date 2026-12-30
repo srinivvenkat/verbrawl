@@ -9,7 +9,7 @@ import { dial, Host, isCode, newCode, readCode, showCode } from '../net/peer'
 import { MAX_PLAYERS, NAME_LENGTH, type LobbyPlayer } from '../net/protocol'
 import { Room } from '../net/room'
 import { Board } from './Board'
-import { Choice, LEVELS } from './Choice'
+import { Choice, LEVELS, Pace } from './Choice'
 import { invite, webLink } from './invite'
 import { loadName, loadRoom, saveName, saveRoom, seatToken } from './storage'
 import { guestTable, hostTable, type Table } from './table'
@@ -189,7 +189,8 @@ function Hosting(p: { words: Words; code: string; name: string; level: Level; ru
       <Players players={players} you={0} onRemove={(i) => { room.remove(i); redraw() }} />
       <button className="plain" disabled={players.length >= MAX_PLAYERS} onClick={() => { room.addBot(); redraw() }}>Add a computer player</button>
       {players.some((q) => q.bot) && <Choice label="Computer difficulty" value={room.level} options={LEVELS.map((l) => [l.id, l.name])} onPick={(level) => { room.level = level; redraw() }} />}
-      <p className="note">{room.rules.tiles} tiles, up to {minutes} minutes. To change this before you host, pick Hyper space on the home screen and open Controls.</p>
+      <Pace zen={!!room.rules.zen} onPick={(zen) => { room.rules = { ...room.rules, zen }; redraw() }} />
+      <p className="note">{room.rules.tiles} tiles, {room.rules.zen ? 'no time limits' : `up to ${minutes} minutes`}. To change the tiles{!room.rules.zen && ' or timers'} before you host, pick Hyper space on the home screen and open Controls.</p>
       <button className="go" disabled={here < 2} onClick={() => { room.start(Math.floor(Math.random() * 2 ** 31)); redraw() }}>{here < 2 ? 'Waiting for players' : `Start with ${here} players`}</button>
       <button className="plain" onClick={close}>Close room</button>
     </Page>

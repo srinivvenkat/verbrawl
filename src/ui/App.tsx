@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { APP_NAME } from '../engine/config'
 import { loadDictionary, type Dictionary } from '../engine/dictionary'
 import { Lexicon } from '../engine/lexicon'
@@ -6,7 +6,7 @@ import { BOT_NAMES, Match } from '../engine/match'
 import { MapMatch } from '../engine/mapmatch'
 import { isCode } from '../net/peer'
 import { Board } from './Board'
-import { Choice, LEVELS } from './Choice'
+import { Choice, LEVELS, Pace } from './Choice'
 import { Daily } from './Daily'
 import { Controls, longest, mostRivals, rivalsIn } from './Controls'
 import { Friends } from './Friends'
@@ -18,9 +18,9 @@ import { dailyStats, loadDaily, loadGame, loadMap, loadSetup, loadStats, saveGam
 
 /** Phones cannot connect to each other from inside another site's frame, such as a Claude page. */
 const canConnect = 'RTCPeerConnection' in window && window.self === window.top
-const WORLDS: { id: World; name: string; note: string }[] = [
-  { id: 'flat', name: 'Flat Earth', note: 'Explore a map, then steal from your neighbours. Take turns.' },
-  { id: 'space', name: 'Hyper space', note: 'Race to claim floating letters, then steal from anyone.' },
+const WORLDS: { id: World; name: string; note: string; zen: string }[] = [
+  { id: 'flat', name: 'Flat Earth', note: 'Explore a map, then steal from your neighbours. Take turns.', zen: 'Explore a map, then steal from your neighbours.' },
+  { id: 'space', name: 'Hyper space', note: 'Race to claim floating letters, then steal from anyone.', zen: 'Claim floating letters in turns, then steal from anyone.' },
 ]
 const invited = () => {
   const code = /^#join-(.+)$/.exec(location.hash)?.[1] ?? ''
@@ -36,11 +36,11 @@ export function App() {
   const [help, setHelp] = useState(false)
   const [friends, setFriends] = useState(() => invited() !== '')
   const [code, setCode] = useState(invited)
-  const [saved, setSaved] = useState(loadGame)
-  const [savedMap, setSavedMap] = useState(loadMap)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [daily, setDaily] = useState<number | null>(null)
   const [today, setToday] = useState(dayNumber)
   const flat = setup.world === 'flat'
+  const { zen } = setup
   const rivals = rivalsIn(setup)
   const [controls, setControls] = useState(false)
 
@@ -72,46 +72,47 @@ export function App() {
     }
   }, [])
   const play = (match: Match) =>
-    setGame({ key: match.d.seed, table: soloTable(match, { leave: () => { saveGame(match.d); leave() }, end: () => { saveGame(null); leave() }, again: start }) })
+    setGame({ key: match.d.seed, table: soloTable(match, { leave: () => { saveGame(match.d, match.zen); leave() }, end: () => { saveGame(null, match.zen); leave() }, again: start }) })
   const start = () => {
     if (!words) return
     const seats = [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, rivals).map((name) => ({ name, bot: true }))]
     const from = { level: setup.level, seats, seed: Math.floor(Math.random() * 2 ** 31) }
-    if (flat) setMap(new MapMatch(words.dict, words.lex, { ...from, rules: setup.flat }))
-    else play(new Match(words.dict, words.lex, { ...from, rules: setup.space }))
+    if (flat) setMap(new MapMatch(words.dict, words.lex, { ...from, rules: { ...setup.flat, zen } }))
+    else play(new Match(words.dict, words.lex, { ...from, rules: { ...setup.space, zen } }))
   }
-  const canResume = flat ? savedMap : saved
+  const saved = flat ? null : loadGame(zen)
+  const savedMap = flat ? loadMap(zen) : null
+  const canResume = saved ?? savedMap
   const resume = () => {
     if (!words) return
     try {
-      if (flat && savedMap) setMap(new MapMatch(words.dict, words.lex, savedMap))
+      if (savedMap) setMap(new MapMatch(words.dict, words.lex, savedMap))
       else if (saved) play(new Match(words.dict, words.lex, saved))
     } catch {
-      if (flat) saveMap(null)
-      else saveGame(null)
+      if (flat) saveMap(null, zen)
+      else saveGame(null, zen)
       leave()
     }
   }
   function leave() {
     setGame(null)
     setMap(null)
-    setSaved(loadGame())
-    setSavedMap(loadMap())
+    redraw()
   }
 
   if (game && words) return <Board key={game.key} table={game.table} dict={words.dict} />
-  if (map && words) return <MapBoard key={map.d.seed} match={map} dict={words.dict} leave={leave} end={() => { saveMap(null); leave() }} again={start} />
+  if (map && words) return <MapBoard key={map.d.seed} match={map} dict={words.dict} leave={leave} end={() => { saveMap(null, !!map.d.rules.zen); leave() }} again={start} />
   if (daily !== null && words) return <Daily key={daily} day={daily} dict={words.dict} leave={() => setDaily(null)} />
   if (friends)
     return (
-      <Friends key={code} words={words} code={code} level={setup.level} rules={setup.space} onHome={() => {
+      <Friends key={code} words={words} code={code} level={setup.level} rules={{ ...setup.space, zen }} onHome={() => {
         history.replaceState(null, '', location.pathname + location.search)
         setCode('')
         setFriends(false)
       }} />
     )
 
-  const stats = loadStats(setup.world)
+  const stats = loadStats(setup.world, zen)
   const puzzle = loadDaily(today)
   const record = dailyStats(today)
   return (
@@ -145,10 +146,11 @@ export function App() {
             <button key={w.id} type="button" className="world" data-world={w.id} aria-pressed={setup.world === w.id} onClick={() => choose({ ...setup, world: w.id })}>
               <WorldArt world={w.id} />
               <b>{w.name}</b>
-              <span>{w.note}</span>
+              <span>{zen ? w.zen : w.note}</span>
             </button>
           ))}
         </div>
+        <Pace zen={zen} onPick={(zen) => choose({ ...setup, zen })} />
         <Choice label="Opponents" value={rivals} options={([[1, '1'], [2, '2'], [3, '3']] as [number, string][]).slice(0, mostRivals(setup))} onPick={(rivals) => choose({ ...setup, rivals })} />
         <Choice label="Difficulty" value={setup.level} options={LEVELS.map((l) => [l.id, l.name])} onPick={(level) => choose({ ...setup, level })} />
         <p className="note">{LEVELS.find((l) => l.id === setup.level)!.note}</p>
@@ -165,11 +167,11 @@ export function App() {
 
       {stats.played > 0 && (
         <p className="stats">
-          {WORLDS.find((w) => w.id === setup.world)!.name}: {stats.won} won of {stats.played} played. Best score {stats.best}. Best word {stats.bestWord.toUpperCase()} for {stats.bestWordScore}.
+          {WORLDS.find((w) => w.id === setup.world)!.name}{zen && ', zen'}: {stats.won} won of {stats.played} played. Best score {stats.best}. Best word {stats.bestWord.toUpperCase()} for {stats.bestWordScore}.
         </p>
       )}
       {controls && <Controls setup={setup} onChange={choose} onClose={() => setControls(false)} />}
-      {help && (flat ? <MapHowTo rules={setup.flat} onClose={() => setHelp(false)} /> : <HowTo rules={setup.space} onClose={() => setHelp(false)} />)}
+      {help && (flat ? <MapHowTo rules={{ ...setup.flat, zen }} onClose={() => setHelp(false)} /> : <HowTo rules={{ ...setup.space, zen }} onClose={() => setHelp(false)} />)}
     </main>
   )
 }

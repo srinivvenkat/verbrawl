@@ -8,7 +8,7 @@ import type { Level } from '../engine/ai'
 
 /** space: Hyper space, steal from anywhere · flat: Flat Earth, played on a map */
 export type World = 'space' | 'flat'
-export interface Setup { level: Level; rivals: number; world: World; space: SpaceRules; flat: FlatRules }
+export interface Setup { level: Level; rivals: number; world: World; space: SpaceRules; flat: FlatRules; zen: boolean }
 export interface Stats { played: number; won: number; best: number; bestWord: string; bestWordScore: number }
 
 // The keys do not contain the game's name, so renaming it keeps saved games.
@@ -28,27 +28,29 @@ const write = (key: string, value: unknown) => {
   }
 }
 
-export const loadGame = () => read<MatchSave | null>('solo', null)
-export const saveGame = (g: MatchSave | null) => write('solo', g)
-export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', space: SPACE, flat: FLAT, ...read<Partial<Setup>>('setup', {}) }) as Setup
+/** Zen games are kept and counted apart from timed ones. */
+const slot = (key: string, zen: boolean) => (zen ? key + '-zen' : key)
+export const loadGame = (zen: boolean) => read<MatchSave | null>(slot('solo', zen), null)
+export const saveGame = (g: MatchSave | null, zen: boolean) => write(slot('solo', zen), g)
+export const loadSetup = () => ({ level: 'medium', rivals: 2, world: 'flat', space: SPACE, flat: FLAT, zen: false, ...read<Partial<Setup>>('setup', {}) }) as Setup
 export const saveSetup = (s: Setup) => write('setup', s)
 /** Games from before Flat Earth had two phases cannot be picked up again. */
-export const loadMap = () => {
-  const saved = read<MapSave | null>('flat', null)
+export const loadMap = (zen: boolean) => {
+  const saved = read<MapSave | null>(slot('flat', zen), null)
   return saved?.version === 2 ? saved : null
 }
-export const saveMap = (g: MapSave | null) => write('flat', g)
+export const saveMap = (g: MapSave | null, zen: boolean) => write(slot('flat', zen), g)
 
 // Hyper space keeps the key from before there were two worlds.
-const statsKey = (world: World) => (world === 'space' ? 'stats' : 'stats-flat')
-export const loadStats = (world: World) => read<Stats>(statsKey(world), { played: 0, won: 0, best: 0, bestWord: '', bestWordScore: 0 })
+const statsKey = (world: World, zen: boolean) => slot(world === 'space' ? 'stats' : 'stats-flat', zen)
+export const loadStats = (world: World, zen: boolean) => read<Stats>(statsKey(world, zen), { played: 0, won: 0, best: 0, bestWord: '', bestWordScore: 0 })
 
 /** Adds a finished game to the player's record. */
-export function recordGame(s: GameState, me: number, world: World = 'space'): void {
-  const st = loadStats(world)
+export function recordGame(s: GameState, me: number, world: World, zen: boolean): void {
+  const st = loadStats(world, zen)
   const top = [...s.players[me].words].sort((a, b) => wordScore(s, b) - wordScore(s, a))[0]
   if (top && wordScore(s, top) > st.bestWordScore) Object.assign(st, { bestWord: top.text, bestWordScore: wordScore(s, top) })
-  write(statsKey(world), {
+  write(statsKey(world, zen), {
     ...st, played: st.played + 1, won: st.won + (s.winners.includes(me) ? 1 : 0), best: Math.max(st.best, playerScore(s, me)),
   })
 }

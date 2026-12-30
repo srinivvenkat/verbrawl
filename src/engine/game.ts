@@ -209,6 +209,7 @@ export function failClaim(s: GameState, player: number): void {
 /** Fewest words starts, then fewest tiles, then a random pick. */
 export function startPhase2(s: GameState, random: number): void {
   s.phase = 2
+  s.passes = 0
   const rank = (p: Player) => p.words.length * 1000 + p.words.reduce((n, w) => n + w.tiles.length, 0)
   const active = s.players.filter((p) => !p.resigned)
   const least = Math.min(...active.map(rank))
@@ -219,8 +220,12 @@ export function startPhase2(s: GameState, random: number): void {
   beginTurn(s)
 }
 
-/** Protection lasts until the owner's next turn is over, so it ends in endTurn. */
-function beginTurn(s: GameState): void {
+/** Zen Phase 1 is over once every tile is open and nobody wants the ones that are left. */
+export const claimsDone = (s: GameState) =>
+  !s.closed.length && (!s.open.length || s.passes >= s.players.filter((p) => !p.resigned).length)
+
+/** Moves on from anyone who has left. Protection lasts until the owner's next turn is over, so it ends in endTurn. */
+export function beginTurn(s: GameState): void {
   while (s.players[s.turn].resigned) s.turn = (s.turn + 1) % s.players.length
 }
 

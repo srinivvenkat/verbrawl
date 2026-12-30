@@ -31,6 +31,8 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
   const d = table.shown()
   const s = d.state
   const solo = table.kind === 'solo'
+  const rules = d.rules ?? SPACE
+  const zen = !!rules.zen
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [raw, setDraft] = useState<Draft>(EMPTY)
   const [paused, setPaused] = useState(false)
@@ -52,7 +54,8 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     const hide = () => {
       if (document.hidden && solo && table.shown().mode !== 'over') {
         table.save()
-        setPaused(true)
+        // Without clocks there is nothing to stop.
+        if (!zen) setPaused(true)
       }
     }
     document.addEventListener('visibilitychange', hide)
@@ -60,7 +63,7 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [table, stopped, solo])
+  }, [table, stopped, solo, zen])
 
   useEffect(() => {
     table.onNo = setError
@@ -70,8 +73,8 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     if (d.mode !== 'over' || counted.current) return
     counted.current = true
     table.save()
-    recordGame(s, me)
-  }, [d.mode, s])
+    recordGame(s, me, 'space', zen)
+  }, [d.mode, s, zen])
 
   useEffect(() => setError(''), [d.mode])
 
@@ -121,7 +124,6 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
     redraw()
   }
 
-  const rules = d.rules ?? SPACE
   const limit = d.mode === 'build' ? rules.build : d.mode === 'turn' ? rules.turn : isLastCall(s) ? LAST_CALL_SECONDS : rules.flip
   const left = d.mode === 'build' || d.mode === 'turn' ? d.left : d.mode === 'flip' ? d.flipLeft : 0
   const actor = d.mode === 'build' ? d.builder! : d.mode === 'turn' ? s.turn : null
@@ -129,9 +131,17 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
   const lastEvent = s.log.at(-1)
   const fresh = new Set(lastEvent?.made && d.mode === 'show' ? s.players[lastEvent.player].words.slice(-lastEvent.made.length).map((w) => w.id) : [])
 
+  // Nobody has to keep watching a zen game, so your turn starts with what the others did since your last one.
+  const news = zen && myTurn
+    ? s.log.slice(s.log.map((e) => e.player).lastIndexOf(me) + 1).filter((e) => e.made?.length).map((e) => `${describe(s, me, e)}. `).join('')
+    : ''
+  /** Someone else's turn, and their phone has dropped out. Only the host can pass for them. */
+  const missing = zen && d.mode === 'turn' && !myTurn && d.away[s.turn] ? s.players[s.turn] : null
+
   const status =
     d.mode === 'build' ? (building ? 'Your claim! Finish your word' : `${s.players[actor!].name} claimed and is building`)
-    : d.mode === 'turn' ? (myTurn ? 'Your turn: steal, claim, discard or pass' : `${s.players[actor!].name} is thinking`)
+    : d.mode === 'turn' ? (myTurn ? `${news}Your turn: ${s.phase === 2 ? 'steal, claim, discard or pass' : s.closed.length ? 'claim or pass' : 'claim or pass. Phase 2 starts once everyone passes'}`
+      : missing ? `Waiting for ${missing.name}, whose phone has dropped out` : `${s.players[actor!].name} is thinking`)
     : d.mode === 'flip' && isLastCall(s) ? 'Last call for the open tiles'
     : describe(s, me, lastEvent)
 
@@ -174,9 +184,11 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
 
         <section className="zone" aria-label="Open tiles">
           <p className="status" role="status">{status}</p>
-          <div className="timer" data-hot={(judging && left < 4) || undefined}>
-            <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / limit))})` }} />
-          </div>
+          {!zen && (
+            <div className="timer" data-hot={(judging && left < 4) || undefined}>
+              <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / limit))})` }} />
+            </div>
+          )}
           <div className="open">
             {s.open.map((id) => (
               <button key={id} className="tile" data-used={placed.has(id) || undefined} data-blank={!s.tiles[id].letter || undefined}
@@ -201,8 +213,9 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
           <button className="plain" disabled={isEmpty(draft)} onClick={() => change(EMPTY)}>Clear</button>
           <button className="plain" disabled={!draft.rows.some((r) => r.length)} onClick={() => change(addRow(draft))}>+ Word</button>
           {building ? <button className="plain" onClick={act(() => table.giveUp())}>Give up</button>
-            : s.phase === 2 && <button className="plain" disabled={!myTurn} onClick={act(() => table.pass())}>Pass</button>}
-          {s.phase === 1 && !building
+            : missing && table.passFor ? <button className="plain" onClick={() => { table.passFor!(s.turn); redraw() }}>Pass for {missing.name}</button>
+            : (s.phase === 2 || zen) && <button className="plain" disabled={!myTurn} onClick={act(() => table.pass())}>Pass</button>}
+          {s.phase === 1 && !building && !zen
             ? <button className="go" disabled={!canClaim(d, me)} onClick={claim}>Claim</button>
             : <button className="go" disabled={!judging || isEmpty(draft)} onClick={submit}>{building ? 'Done' : verb}</button>}
         </div>
@@ -212,7 +225,8 @@ export function Board({ table, dict }: { table: Table; dict: Dictionary }) {
       {d.mode === 'break' && !stopped && (
         <Sheet title="Phase 2: steal" actions={table.kind !== 'guest' && <button className="go" onClick={() => { table.startPhase2(); redraw() }}>Start Phase 2</button>}>
           <p>Now take turns. Steal a rival's word by combining it with your own tiles, claim open tiles, discard, or pass.</p>
-          {!solo && <p className="note">Starting in {Math.ceil(d.left)} seconds</p>}
+          {!solo && !zen && <p className="note">Starting in {Math.ceil(d.left)} seconds</p>}
+          {zen && table.kind === 'guest' && <p className="note">Waiting for the host to start it</p>}
           <Standings s={s} me={me} />
         </Sheet>
       )}

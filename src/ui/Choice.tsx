@@ -6,6 +6,16 @@ export const LEVELS: { id: Level; name: string; note: string }[] = [
   { id: 'hard', name: 'Hard', note: 'Big vocabulary, quick claims, guards its words' },
 ]
 
+/** Zen drops every time limit and plays in turns. */
+export function Pace({ zen, onPick }: { zen: boolean; onPick: (zen: boolean) => void }) {
+  return (
+    <>
+      <Choice label="Pace" value={zen ? 'zen' : 'timed'} options={[['timed', 'Timed'], ['zen', 'Zen']]} onPick={(v) => onPick(v === 'zen')} />
+      {zen && <p className="note">Take turns with no time limits. The game waits until you move or pass.</p>}
+    </>
+  )
+}
+
 export function Choice<T extends string | number>(p: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   return (
     <fieldset className="choice">

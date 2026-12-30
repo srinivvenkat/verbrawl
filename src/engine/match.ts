@@ -1,7 +1,7 @@
 import { LAST_CALL_SECONDS, phase1Seconds, SPACE, type SpaceRules } from './config'
 import type { Dictionary, Verdict } from './dictionary'
 import {
-  applyMove, checkMove, createGame, endTurn, failClaim, finish, flipTile, passTurn, safeWords, startPhase2,
+  applyMove, beginTurn, checkMove, claimsDone, createGame, endTurn, failClaim, finish, flipTile, passTurn, safeWords, startPhase2,
   type GameState, type Move,
 } from './game'
 import { Opponent, type Level } from './ai'
@@ -21,7 +21,7 @@ export interface Seat {
 
 /**
  * flip: tiles turn over · build: someone has claimed · show: a pause to read what happened
- * break: between the phases · turn: a Phase 2 turn · over: finished
+ * break: between the phases · turn: a Phase 2 turn, or any turn in zen · over: finished
  */
 export type Mode = 'flip' | 'build' | 'show' | 'break' | 'turn' | 'over'
 
@@ -85,11 +85,17 @@ export class Match {
     this.d.away ??= this.s.players.map(() => false)
     this.rng = makeRng(this.d.seed ^ Math.round(this.d.played * 1000 + 7919))
     this.bots = this.s.players.map(() => new Opponent(lex, dict, this.d.level, this.rng))
-    if (this.d.mode === 'flip') this.look()
+    if (this.d.mode !== 'flip') return
+    if (this.zen) this.startTurn()
+    else this.look()
   }
 
   get s() {
     return this.d.state
+  }
+
+  get zen() {
+    return !!this.d.rules!.zen
   }
 
   get lastCall() {
@@ -143,9 +149,10 @@ export class Match {
         this.show(2)
       } else if (d.left <= 0) this.fail()
     } else if (d.mode === 'show' && d.left <= 0) this.afterShow()
-    else if (d.mode === 'break' && d.left <= 0) this.continueToPhase2()
+    else if (d.mode === 'break' && d.left <= 0 && !this.zen) this.continueToPhase2()
     else if (d.mode === 'turn') {
-      if (this.isBot(this.s.turn) && (d.botLeft -= seconds) <= 0) this.play(this.bots[this.s.turn].findTurn(this.s, this.s.turn))
+      if (this.isBot(this.s.turn) && (d.botLeft -= seconds) <= 0) this.playBot()
+      else if (this.zen) return
       else if (d.left <= 0) this.play(null)
       else if (d.away![this.s.turn]) d.left = Math.min(d.left, AWAY_TURN)
     }
@@ -235,7 +242,10 @@ export class Match {
   private afterShow(): void {
     const d = this.d
     if (this.s.phase === 'over') d.mode = 'over'
-    else if (this.s.phase === 1) {
+    else if (this.s.phase === 1 && this.zen) {
+      if (claimsDone(this.s)) this.takeBreak()
+      else this.startTurn()
+    } else if (this.s.phase === 1) {
       d.mode = 'flip'
       // Nobody loses their thinking time because someone else claimed.
       d.flipLeft = this.lastCall ? LAST_CALL_SECONDS : Math.max(d.flipLeft, 2)
@@ -251,20 +261,34 @@ export class Match {
 
   private startTurn(): void {
     const d = this.d
+    // Whoever was next may have left while the last move was showing.
+    beginTurn(this.s)
+    if (this.s.phase === 1 && this.s.closed.length) {
+      flipTile(this.s)
+      // Everyone gets a look at a new tile before Phase 1 can end.
+      this.s.passes = 0
+    }
     d.mode = 'turn'
     d.left = d.rules!.turn
-    d.botLeft = 2.5 + this.rng() * 2.5
+    d.botLeft = this.s.phase === 1 ? 0.8 + this.rng() * 0.6 : 2.5 + this.rng() * 2.5
     d.safeAtStart = safeWords(this.s, this.s.turn)
+  }
+
+  private playBot(): void {
+    const { s } = this
+    const bot = this.bots[s.turn]
+    this.play(s.phase === 1 ? bot.findClaim(s, s.turn) : bot.findTurn(s, s.turn))
   }
 
   private play(move: Move | null): void {
     const player = this.s.turn
     if (move) applyMove(this.s, player, move)
     else passTurn(this.s)
-    endTurn(this.s, this.d.safeAtStart)
+    if (this.s.phase === 1) this.s.turn = (player + 1) % this.s.players.length
+    else endTurn(this.s, this.d.safeAtStart)
     // With one person playing, their own move needs no time to read.
     const alone = this.d.bots!.filter((b) => !b).length === 1
-    this.show(!this.isBot(player) && alone ? 1.2 : move ? 3 : 1.5)
+    this.show(!this.isBot(player) && alone ? 1.2 : move ? 3 : this.s.phase === 1 ? 0.8 : 1.5)
   }
 
   /** Lets each opponent look at the new board. A plan that still works is kept. */

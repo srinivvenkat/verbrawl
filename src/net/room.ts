@@ -37,7 +37,7 @@ export class Room {
   match: Match | null = null
   gameId = 0
   level: Level
-  readonly rules: SpaceRules
+  rules: SpaceRules
   paused = false
   onChange: () => void = () => {}
   /** Seconds on a steady clock. Tests replace it. */
